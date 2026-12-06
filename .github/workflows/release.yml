@@ -1,0 +1,44 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag
+        required: true
+        default: v0.1.0-alpha.1
+      title:
+        description: Release title
+        required: true
+        default: WikiToons 0.1.0 Alpha 1
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Test and assemble
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --stacktrace
+      - name: Name APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk WikiToons-${{ inputs.tag }}-debug.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ inputs.tag }}
+          target_commitish: main
+          name: ${{ inputs.title }}
+          prerelease: true
+          body: |
+            First WikiToons app shell prerelease.
+
+            Includes the live catalog engine, branded home and search screens, title details with chapters, a persistent saved library, system light and dark themes, and an 18+ catalog toggle. Saving a title turns its bookmark yellow and adds it to the library.
+
+            Requires Android 8 or newer. This is a debug-signed test build; chapter reading is not included yet.
+          files: WikiToons-${{ inputs.tag }}-debug.apk

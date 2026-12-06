@@ -1,0 +1,65 @@
+package app.wikitoons.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import app.wikitoons.R
+import app.wikitoons.core.model.Series
+import coil3.compose.AsyncImage
+
+@Composable
+internal fun ProviderCover(series: Series, modifier: Modifier) {
+    var useFallback by remember(series.id, series.coverUrl, series.coverFallbackUrl) {
+        mutableStateOf(series.coverUrl == null && series.coverFallbackUrl != null)
+    }
+    var failed by remember(series.id, series.coverUrl, series.coverFallbackUrl) { mutableStateOf(false) }
+    val model = if (useFallback) series.coverFallbackUrl else series.coverUrl
+    var loaded by remember(model) { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (!loaded) {
+            Image(
+                painter = painterResource(
+                    if (isSystemInDarkTheme()) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black,
+                ),
+                contentDescription = null,
+                modifier = Modifier.fillMaxWidth(0.34f).aspectRatio(1f),
+                contentScale = ContentScale.Fit,
+                alpha = 0.16f,
+            )
+        }
+        if (model != null && !failed) {
+            AsyncImage(
+                model = model,
+                contentDescription = series.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop,
+                onSuccess = { loaded = true },
+                onError = {
+                    if (!useFallback && series.coverFallbackUrl != null) {
+                        useFallback = true
+                    } else {
+                        failed = true
+                    }
+                },
+            )
+        }
+    }
+}

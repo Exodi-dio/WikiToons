@@ -1,0 +1,45 @@
+package app.wikitoons.ui
+
+import app.wikitoons.core.model.Series
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class CatalogSelectionsTest {
+    private val action = Series(id = "action", title = "Action", genres = setOf("Action"))
+    private val romance = Series(id = "romance", title = "Romance", genres = setOf("Romance"))
+    private val fantasy = Series(id = "fantasy", title = "Fantasy", genres = setOf("Fantasy"))
+
+    @Test
+    fun `genre filtering ignores case`() {
+        assertEquals(listOf(action), listOf(action, romance).withGenre("action"))
+    }
+
+    @Test
+    fun `recommendations exclude saved titles`() {
+        val feed = listOf(action, romance, fantasy)
+
+        val recommended = recommendedForYou(feed, listOf(action))
+
+        assertEquals(listOf(romance, fantasy), recommended)
+    }
+
+    @Test
+    fun `recommendations fall back to unsaved discovery when genres do not match`() {
+        val feed = listOf(action, romance, fantasy)
+        val saved = Series(id = "saved", title = "Saved", genres = setOf("Thriller"))
+
+        val recommended = recommendedForYou(feed, listOf(saved))
+
+        assertEquals(feed, recommended)
+    }
+
+    @Test
+    fun `recommendations prefer a genre shared with the library`() {
+        val feed = listOf(action, romance, fantasy)
+        val saved = Series(id = "saved", title = "Saved", genres = setOf("Romance"))
+
+        val recommended = recommendedForYou(feed, listOf(saved))
+
+        assertEquals(listOf(romance), recommended)
+    }
+}
