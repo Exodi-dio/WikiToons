@@ -52,18 +52,34 @@ class MangaDexClient(
     }
 
     override suspend fun popular(includeAdult: Boolean): List<Series> {
-        val popular = discovery(limit = 40, order = "followedCount", includeAdult = includeAdult)
-        val recent = try {
-            discovery(limit = 60, order = "latestUploadedChapter", includeAdult = includeAdult)
-        } catch (error: CancellationException) {
-            throw error
-        } catch (_: Exception) {
-            emptyList()
-        }
-        return withStatistics(popular) + recent
+        val webtoonLanguages = listOf("ko", "zh", "zh-hk")
+        val mangaLanguages = listOf("ja")
+        val popular = discovery(40, "followedCount", includeAdult, webtoonLanguages)
+        val recent = safeDiscovery(60, "latestUploadedChapter", includeAdult, webtoonLanguages)
+        val mangaPopular = safeDiscovery(30, "followedCount", includeAdult, mangaLanguages)
+        val mangaRecent = safeDiscovery(30, "latestUploadedChapter", includeAdult, mangaLanguages)
+        return withStatistics(popular + mangaPopular) + recent + mangaRecent
     }
 
-    private suspend fun discovery(limit: Int, order: String, includeAdult: Boolean): List<Series> {
+    private suspend fun safeDiscovery(
+        limit: Int,
+        order: String,
+        includeAdult: Boolean,
+        languages: List<String>,
+    ): List<Series> = try {
+        discovery(limit, order, includeAdult, languages)
+    } catch (error: CancellationException) {
+        throw error
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    private suspend fun discovery(
+        limit: Int,
+        order: String,
+        includeAdult: Boolean,
+        languages: List<String>,
+    ): List<Series> {
         val url = "$baseUrl/manga".toHttpUrl().newBuilder()
             .addQueryParameter("limit", limit.toString())
             .addQueryParameter("includes[]", "cover_art")
@@ -71,7 +87,7 @@ class MangaDexClient(
             .addQueryParameter("includes[]", "artist")
             .addQueryParameter("order[$order]", "desc")
             .apply {
-                listOf("ja", "ko", "zh", "zh-hk").forEach { addQueryParameter("originalLanguage[]", it) }
+                languages.forEach { addQueryParameter("originalLanguage[]", it) }
                 val ratings = if (includeAdult) listOf("pornographic") else listOf("safe", "suggestive", "erotica")
                 ratings.forEach { addQueryParameter("contentRating[]", it) }
             }

@@ -2,9 +2,9 @@
 <resources>
     <style name="Theme.WikiToons" parent="android:Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#0C0C0C</item>
-        <item name="android:statusBarColor">#0C0C0C</item>
-        <item name="android:navigationBarColor">#0C0C0C</item>
+        <item name="android:windowBackground">#121212</item>
+        <item name="android:statusBarColor">#121212</item>
+        <item name="android:navigationBarColor">#121212</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowLightNavigationBar">false</item>
     </style>

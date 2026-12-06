@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.3
+        default: v0.1.0-alpha.4
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 3
+        default: WikiToons 0.1.0 Alpha 4
 
 permissions:
   contents: write
@@ -36,9 +36,9 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Polished monochrome discovery prerelease.
+            Refined catalog browsing prerelease.
 
-            Adds the reference navigation dock, a gradient title hero with a high-resolution cover card, more format and genre rails, and a long discovery grid with recently updated and niche titles. The library now searches only saved titles. Chapter loading and saved-library writes no longer block the main thread, and chapter rows render lazily. Includes simplified screen copy, persistent saves, system light and dark themes, and an 18+ catalog toggle.
+            Adds a floating labeled navigation dock, Poppins typography, layered gray palettes, sharper cover cards, ranked category rails, and ten-point ratings. Manhwa and manhua drive general discovery while manga has its own catalog and manga-specific chapter providers. Search adds square cover category tiles for genres, manga, and 18+. Title pages use an adaptive blurred-cover backdrop, stable metadata, clickable genre tags, suggestions, and text-only chapter rows with corrected numbering. Library search remains local and offline with downloaded, read/completed, and unread filters.
 
             Requires Android 8 or newer. This is a debug-signed test build; chapter reading is not included yet.
           files: WikiToons-${{ inputs.tag }}-debug.apk

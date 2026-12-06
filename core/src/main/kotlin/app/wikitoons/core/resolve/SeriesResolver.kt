@@ -35,6 +35,7 @@ class SeriesResolver(
 
     suspend fun cachedMappings(series: Series): List<ProviderMapping> =
         cache?.read(series.id, MAPPING_CACHE_MS).orEmpty()
+            .filter { ProviderPortfolio.get(it.providerId)?.supports(series) == true }
 
     suspend fun resolve(series: Series, forceRefresh: Boolean = false): ResolutionResult = coroutineScope {
         if (!forceRefresh) {
@@ -57,7 +58,9 @@ class SeriesResolver(
         gateway: ProviderGateway,
         forceRefresh: Boolean = false,
     ): ResolutionResult {
-        if (!ProviderPortfolio.isAllowed(gateway.providerId)) return ResolutionResult(emptyList(), emptyList(), emptySet())
+        val definition = ProviderPortfolio.get(gateway.providerId)
+            ?: return ResolutionResult(emptyList(), emptyList(), emptySet())
+        if (!definition.supports(series)) return ResolutionResult(emptyList(), emptyList(), emptySet())
         if (!forceRefresh) {
             val cached = cachedMappings(series).filter { it.providerId == gateway.providerId }
             if (cached.isNotEmpty()) return ResolutionResult(cached, emptyList(), emptySet())

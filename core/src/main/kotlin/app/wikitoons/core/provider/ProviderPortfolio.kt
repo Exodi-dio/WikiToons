@@ -1,12 +1,15 @@
 package app.wikitoons.core.provider
 
 import app.wikitoons.core.model.ContentRating
+import app.wikitoons.core.model.Series
+import app.wikitoons.core.model.SeriesKind
 
 enum class Coverage {
     ACTION,
     ROMANCE,
     GENERAL_MANHWA,
     GENERAL_MANHUA,
+    GENERAL_MANGA,
     ADULT,
 }
 
@@ -16,7 +19,12 @@ data class ProviderDefinition(
     val coverage: Set<Coverage>,
     val defaultContentRating: ContentRating,
     val priority: Int,
-)
+) {
+    fun supports(series: Series): Boolean {
+        val mangaProvider = Coverage.GENERAL_MANGA in coverage
+        return if (series.kind == SeriesKind.MANGA) mangaProvider else !mangaProvider
+    }
+}
 
 object ProviderPortfolio {
     val all = listOf(
@@ -54,6 +62,20 @@ object ProviderPortfolio {
             coverage = setOf(Coverage.GENERAL_MANHUA),
             defaultContentRating = ContentRating.GENERAL,
             priority = 90,
+        ),
+        ProviderDefinition(
+            id = "MANGADEX",
+            displayName = "MangaDex",
+            coverage = setOf(Coverage.GENERAL_MANGA),
+            defaultContentRating = ContentRating.MATURE,
+            priority = 110,
+        ),
+        ProviderDefinition(
+            id = "MANGAKATANA",
+            displayName = "MangaKatana",
+            coverage = setOf(Coverage.GENERAL_MANGA),
+            defaultContentRating = ContentRating.MATURE,
+            priority = 94,
         ),
         ProviderDefinition(
             id = "TOONILY",

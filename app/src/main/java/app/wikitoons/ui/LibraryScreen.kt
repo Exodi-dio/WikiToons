@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -16,35 +15,31 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
-import app.wikitoons.core.model.SeriesKind
 
-private enum class LibraryFilter(val label: String) {
-    ALL("All"),
-    MANHWA("Manhwa"),
-    MANHUA("Manhua"),
-    MANGA("Manga"),
-    ADULT("18+");
+private enum class LibraryFilter(val label: String, val emptyLabel: String) {
+    DOWNLOADED("Downloaded", "No downloads"),
+    READ_COMPLETED("Read / completed", "No completed titles"),
+    UNREAD("Unread", "No unread titles");
 
     fun matches(series: Series): Boolean = when (this) {
-        ALL -> true
-        MANHWA -> series.kind == SeriesKind.MANHWA
-        MANHUA -> series.kind == SeriesKind.MANHUA
-        MANGA -> series.kind == SeriesKind.MANGA
-        ADULT -> series.contentRating == ContentRating.ADULT
+        DOWNLOADED -> false
+        READ_COMPLETED -> series.isCompleted
+        UNREAD -> !series.isCompleted
     }
 }
+
+private val Series.isCompleted: Boolean
+    get() = status?.contains("complete", ignoreCase = true) == true
 
 @Composable
 internal fun LibraryScreen(
     state: AppUiState,
     onOpen: (Series) -> Unit,
     onToggleSave: (Series) -> Unit,
-    onToggleAdult: () -> Unit,
     onExplore: () -> Unit,
 ) {
-    var filterName by rememberSaveable { mutableStateOf(LibraryFilter.ALL.name) }
+    var filterName by rememberSaveable { mutableStateOf(LibraryFilter.UNREAD.name) }
     var query by rememberSaveable { mutableStateOf("") }
     val filter = LibraryFilter.valueOf(filterName)
     val saved = state.library
@@ -53,10 +48,10 @@ internal fun LibraryScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 122.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { BrandHeader(state.adultMode, onToggleAdult = onToggleAdult) }
+        item { BrandHeader() }
         if (state.library.isEmpty()) {
             item {
                 EmptyState(
@@ -83,11 +78,11 @@ internal fun LibraryScreen(
             if (saved.isEmpty()) {
                 item {
                     EmptyState(
-                        title = "No matches",
+                        title = if (query.isBlank()) filter.emptyLabel else "No matches",
                         actionLabel = "Clear",
                         onAction = {
                             query = ""
-                            filterName = LibraryFilter.ALL.name
+                            filterName = LibraryFilter.UNREAD.name
                         },
                     )
                 }
@@ -109,6 +104,5 @@ internal fun LibraryScreen(
                 }
             }
         }
-        item { Spacer(modifier = Modifier.height(4.dp)) }
     }
 }

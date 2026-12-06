@@ -31,6 +31,22 @@ class ChapterNormalizerTest {
     }
 
     @Test
+    fun `labelled title number overrides inconsistent provider sequence`() {
+        val result = ChapterNormalizer.normalize(
+            listOf(
+                Chapter(
+                    id = "release",
+                    title = "Chapter 311",
+                    number = 342.toBigDecimal(),
+                    url = "https://example.test/release",
+                ),
+            ),
+        )
+
+        assertEquals("311", result.single().number?.toPlainString())
+    }
+
+    @Test
     fun `display count includes every retained release`() {
         val chapters = (1..364).map { chapter("chapter-$it", "Chapter $it") }
         val result = ChapterNormalizer.normalize(chapters)

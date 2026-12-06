@@ -1,6 +1,7 @@
 package app.wikitoons.ui
 
 import app.wikitoons.core.model.Series
+import app.wikitoons.core.model.SeriesKind
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -27,6 +28,17 @@ class CatalogSelectionsTest {
         val saved = listOf(action, romance)
 
         assertEquals(saved, saved.matchingLibraryQuery("  "))
+    }
+
+    @Test
+    fun `title suggestions stay in the current catalog and prefer shared genres`() {
+        val related = romance.copy(genres = setOf("Action"))
+        val manga = Series(id = "manga", title = "Manga", kind = SeriesKind.MANGA, genres = setOf("Action"))
+        val otherManga = manga.copy(id = "other-manga", title = "Other manga")
+        val feed = listOf(related, manga, otherManga, fantasy, action)
+
+        assertEquals(listOf(related, fantasy), suggestionsFor(feed, action))
+        assertEquals(listOf(otherManga), suggestionsFor(feed, manga))
     }
 
     @Test

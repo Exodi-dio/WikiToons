@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -30,31 +30,34 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
 
-private data class HomeRail(val title: String, val items: List<Series>)
+private data class HomeRail(
+    val title: String,
+    val items: List<Series>,
+    val ranked: Boolean = false,
+)
 
 @Composable
 internal fun HomeScreen(
     state: AppUiState,
     onOpen: (Series) -> Unit,
     onToggleSave: (Series) -> Unit,
-    onToggleAdult: () -> Unit,
     onSearch: () -> Unit,
     onRetry: () -> Unit,
 ) {
-    val feed = state.home
-    val rails = remember(feed, state.library) { homeRails(feed, state.library) }
+    val popular = remember(state.home) { state.home.filter { it.kind == SeriesKind.MANHWA }.take(5) }
+    val generalFeed = remember(state.home) { state.home.filterNot { it.kind == SeriesKind.MANGA } }
+    val rails = remember(state.home, state.library, state.adultMode) { homeRails(state.home, state.library, state.adultMode) }
     val savedIds = remember(state.library) { state.library.mapTo(HashSet()) { it.id } }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 22.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 122.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { BrandHeader(state.adultMode, onToggleAdult = onToggleAdult, onSearch = onSearch) }
+        item { BrandHeader(onSearch = onSearch) }
         if (state.homeLoading && state.home.isNotEmpty()) {
             item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape)) }
         }
@@ -64,15 +67,17 @@ internal fun HomeScreen(
         if (state.homeLoading && state.home.isEmpty()) {
             item { LoadingState("") }
         }
-        if (feed.isNotEmpty()) {
+        if (popular.isNotEmpty()) {
             item { SectionHeader(if (state.adultMode) "Spotlight" else "Popular") }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(feed.take(5), key = { "featured-${it.id}" }) { series ->
+                    items(popular.size, key = { "featured-${popular[it].id}" }) { index ->
+                        val series = popular[index]
                         FeaturedCard(
                             series = series,
+                            rank = if (state.adultMode) null else index + 1,
                             onOpen = { onOpen(series) },
-                            modifier = Modifier.fillParentMaxWidth(0.90f).height(196.dp),
+                            modifier = Modifier.fillParentMaxWidth(0.90f).height(204.dp),
                         )
                     }
                 }
@@ -83,10 +88,12 @@ internal fun HomeScreen(
             item { SectionHeader(rail.title) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(rail.items, key = { "${rail.title}-${it.id}" }) { series ->
+                    items(rail.items.size, key = { "${rail.title}-${rail.items[it].id}" }) { index ->
+                        val series = rail.items[index]
                         SeriesCard(
                             series = series,
                             saved = series.id in savedIds,
+                            rank = if (rail.ranked) index + 1 else null,
                             onOpen = { onOpen(series) },
                             onToggleSave = { onToggleSave(series) },
                             modifier = Modifier.width(126.dp),
@@ -96,9 +103,9 @@ internal fun HomeScreen(
             }
         }
 
-        if (feed.size > 5) {
+        if (generalFeed.size > 5) {
             item { SectionHeader("Explore") }
-            items(feed.drop(5).chunked(3), key = { row -> "explore-${row.first().id}" }) { row ->
+            items(generalFeed.drop(5).chunked(3), key = { row -> "explore-${row.first().id}" }) { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
                     row.forEach { series ->
                         SeriesCard(
@@ -113,52 +120,60 @@ internal fun HomeScreen(
                 }
             }
         }
-        item { Spacer(modifier = Modifier.height(6.dp)) }
     }
 }
 
-private fun homeRails(feed: List<Series>, library: List<Series>): List<HomeRail> = buildList {
-    val recent = feed.drop(40).take(12).ifEmpty { feed.drop(5).take(12) }
+private fun homeRails(feed: List<Series>, library: List<Series>, adultMode: Boolean): List<HomeRail> = buildList {
+    val general = feed.filterNot { it.kind == SeriesKind.MANGA }
+    val recent = general.drop(40).take(12).ifEmpty { general.drop(5).take(12) }
     if (recent.isNotEmpty()) add(HomeRail("New", recent))
 
     if (library.isNotEmpty()) {
-        val recommended = recommendedForYou(feed, library).take(12)
+        val recommended = recommendedForYou(general, library).take(12)
         if (recommended.isNotEmpty()) add(HomeRail("For you", recommended))
     }
 
     listOf(
         SeriesKind.MANHWA to "Manhwa",
-        SeriesKind.MANGA to "Manga",
         SeriesKind.MANHUA to "Manhua",
     ).forEach { (kind, title) ->
-        val matches = feed.filter { it.kind == kind }.take(12)
+        val matches = general.filter { it.kind == kind }.take(12)
         if (matches.size >= 3) add(HomeRail(title, matches))
     }
 
-    val niche = feed.drop(24).filterNot { it in recent }.take(12)
+    val manga = feed.filter { it.kind == SeriesKind.MANGA }.take(12)
+    if (manga.isNotEmpty()) add(HomeRail("Manga", manga, ranked = !adultMode))
+
+    val niche = general.drop(24).filterNot { it in recent }.take(12)
     if (niche.size >= 4) add(HomeRail("Hidden gems", niche))
 
-    feed.flatMap { it.genres }
+    general.flatMap { it.genres }
         .groupingBy { it }
         .eachCount()
         .entries
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .take(2)
         .forEach { (genre, _) ->
-            val matches = feed.withGenre(genre).take(12)
-            if (matches.size >= 3) add(HomeRail(genre, matches))
+            val matches = general.withGenre(genre)
+                .sortedWith(
+                    compareByDescending<Series> { it.popularity ?: 0L }
+                        .thenByDescending { it.score?.tenPoint ?: 0f },
+                )
+                .take(12)
+            if (matches.size >= 3) add(HomeRail("Popular in $genre", matches, ranked = !adultMode))
         }
 }
 
 @Composable
 private fun FeaturedCard(
     series: Series,
+    rank: Int?,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onOpen),
     ) {
         ProviderCover(series, Modifier.fillMaxSize())
@@ -171,27 +186,24 @@ private fun FeaturedCard(
                 ),
             ),
         )
-        if (series.contentRating == ContentRating.ADULT) {
-            Surface(
-                modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
-                shape = CircleShape,
-                color = Color.Black.copy(alpha = 0.52f),
-                contentColor = Color.White,
-            ) {
-                Text(
-                    "18+",
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
-                    style = MaterialTheme.typography.labelMedium,
+        if (rank != null) {
+            RankBadge(rank, Modifier.align(Alignment.TopStart).padding(12.dp), onCover = true)
+        }
+        Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
+            Text(
+                series.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = Color.White,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            series.score?.let { score ->
+                RatingRow(
+                    score = score,
+                    modifier = Modifier.padding(top = 5.dp),
+                    color = Color.White,
                 )
             }
         }
-        Text(
-            series.title,
-            modifier = Modifier.align(Alignment.BottomStart).padding(17.dp),
-            style = MaterialTheme.typography.titleLarge,
-            color = Color.White,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }

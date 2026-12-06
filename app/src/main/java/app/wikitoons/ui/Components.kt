@@ -24,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -43,14 +44,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import app.wikitoons.R
-import app.wikitoons.core.model.ContentRating
+import app.wikitoons.core.model.Score
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
+import java.util.Locale
 
 @Composable
 internal fun BrandHeader(
-    adultMode: Boolean,
-    onToggleAdult: () -> Unit,
     modifier: Modifier = Modifier,
     onSearch: (() -> Unit)? = null,
 ) {
@@ -82,19 +82,6 @@ internal fun BrandHeader(
                 }
             }
             Spacer(modifier = Modifier.width(8.dp))
-        }
-        Surface(
-            shape = CircleShape,
-            color = if (adultMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = if (adultMode) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.clip(CircleShape).clickable(onClick = onToggleAdult),
-        ) {
-            Text(
-                "18+",
-                modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-            )
         }
     }
 }
@@ -154,6 +141,26 @@ internal fun FilterPill(
 }
 
 @Composable
+internal fun GenreTag(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Text(
+            label,
+            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+            style = MaterialTheme.typography.labelMedium,
+        )
+    }
+}
+
+@Composable
 internal fun SaveIconButton(
     saved: Boolean,
     onClick: () -> Unit,
@@ -192,15 +199,19 @@ internal fun SeriesCard(
     onToggleSave: () -> Unit,
     modifier: Modifier = Modifier,
     showSave: Boolean = false,
+    rank: Int? = null,
 ) {
-    Column(modifier = modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onOpen)) {
+    Column(modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.72f)
-                .clip(RoundedCornerShape(20.dp)),
+                .clip(RoundedCornerShape(16.dp)),
         ) {
             ProviderCover(series, Modifier.fillMaxSize())
+            if (rank != null) {
+                RankBadge(rank, Modifier.align(Alignment.TopStart).padding(8.dp), onCover = true)
+            }
             if (showSave) {
                 SaveIconButton(
                     saved = saved,
@@ -208,20 +219,6 @@ internal fun SeriesCard(
                     onCover = true,
                     modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
                 )
-            }
-            if (series.contentRating == ContentRating.ADULT) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.58f),
-                    contentColor = Color.White,
-                ) {
-                    Text(
-                        "18+",
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                }
             }
         }
         Text(
@@ -231,6 +228,56 @@ internal fun SeriesCard(
             color = MaterialTheme.colorScheme.onBackground,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
+        )
+        series.score?.let { score ->
+            RatingRow(
+                score = score,
+                modifier = Modifier.padding(start = 2.dp, top = 3.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun RankBadge(
+    rank: Int,
+    modifier: Modifier = Modifier,
+    onCover: Boolean = false,
+) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = if (onCover) Color.Black.copy(alpha = 0.68f) else MaterialTheme.colorScheme.primary,
+        contentColor = if (onCover) Color.White else MaterialTheme.colorScheme.onPrimary,
+    ) {
+        Text(
+            "#$rank",
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+        )
+    }
+}
+
+@Composable
+internal fun RatingRow(
+    score: Score,
+    modifier: Modifier = Modifier,
+    color: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Rounded.Star,
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = color,
+        )
+        Text(
+            String.format(Locale.US, "%.1f", score.tenPoint),
+            modifier = Modifier.padding(start = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = color,
         )
     }
 }
@@ -243,15 +290,15 @@ internal fun SearchResultCard(
     onToggleSave: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onOpen),
-        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Row(modifier = Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
             ProviderCover(
                 series,
-                Modifier.width(68.dp).height(92.dp).clip(RoundedCornerShape(16.dp)),
+                Modifier.width(68.dp).height(92.dp).clip(RoundedCornerShape(12.dp)),
             )
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(
@@ -261,6 +308,9 @@ internal fun SearchResultCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
+                series.score?.let { score ->
+                    RatingRow(score = score, modifier = Modifier.padding(top = 6.dp))
+                }
             }
             SaveIconButton(
                 saved = saved,

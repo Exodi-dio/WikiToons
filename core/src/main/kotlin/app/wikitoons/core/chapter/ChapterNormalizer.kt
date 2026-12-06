@@ -10,7 +10,8 @@ object ChapterNormalizer {
 
     fun normalize(chapters: List<Chapter>): List<Chapter> {
         val normalized = chapters.map { chapter ->
-            if (chapter.number != null) chapter else chapter.copy(number = parseNumber(chapter.title))
+            val titleNumber = parseNumber(chapter.title)
+            if (titleNumber != null) chapter.copy(number = titleNumber) else chapter
         }
         return normalized
             .distinctBy { chapter ->

@@ -32,6 +32,7 @@ internal data class AppUiState(
     val searchResults: List<Series> = emptyList(),
     val searchLoading: Boolean = false,
     val searchError: String? = null,
+    val selectedCategory: String? = null,
     val library: List<Series> = emptyList(),
 ) {
     fun isSaved(seriesId: String): Boolean = library.any { it.id == seriesId }
@@ -68,21 +69,63 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update { it.copy(selectedSeries = null) }
     }
 
-    fun toggleAdultMode() {
-        val enabled = !mutableState.value.adultMode
+    fun selectCategory(category: String) {
+        if (category.isBlank()) {
+            if (mutableState.value.adultMode) setAdultMode(false)
+            mutableState.update { it.copy(selectedCategory = null) }
+        } else if (category == "18+") {
+            val enableAdult = !mutableState.value.adultMode
+            setAdultMode(enableAdult)
+            mutableState.update { it.copy(selectedCategory = if (enableAdult) category else null) }
+        } else {
+            if (mutableState.value.adultMode) setAdultMode(false)
+            mutableState.update {
+                it.copy(
+                    selectedTab = AppTab.SEARCH,
+                    selectedSeries = null,
+                    selectedCategory = category,
+                    query = "",
+                    searchResults = emptyList(),
+                    searchError = null,
+                    searchLoading = false,
+                )
+            }
+        }
+    }
+
+    fun openGenre(genre: String) {
+        val adult = mutableState.value.selectedSeries?.contentRating == ContentRating.ADULT
+        if (mutableState.value.adultMode != adult) setAdultMode(adult)
+        mutableState.update {
+            it.copy(
+                selectedTab = AppTab.SEARCH,
+                selectedSeries = null,
+                selectedCategory = genre,
+                query = "",
+                searchResults = emptyList(),
+                searchError = null,
+                searchLoading = false,
+            )
+        }
+    }
+
+    private fun setAdultMode(enabled: Boolean) {
+        if (mutableState.value.adultMode == enabled) return
         preferences.edit().putBoolean("adult_mode", enabled).apply()
         mutableState.update {
             it.copy(
                 adultMode = enabled,
                 selectedSeries = null,
+                selectedCategory = null,
                 home = emptyList(),
                 homeError = null,
+                query = "",
                 searchResults = emptyList(),
                 searchError = null,
+                searchLoading = false,
             )
         }
         refreshHome()
-        updateQuery(mutableState.value.query)
     }
 
     fun refreshHome() {
@@ -124,6 +167,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update {
             it.copy(
                 query = value,
+                selectedCategory = if (value.isNotBlank()) null else it.selectedCategory,
                 searchError = null,
                 searchLoading = query.length >= 2,
                 searchResults = if (query.length >= 2) it.searchResults else emptyList(),

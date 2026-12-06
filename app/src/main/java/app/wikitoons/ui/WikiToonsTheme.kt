@@ -22,11 +22,11 @@ import androidx.core.view.WindowInsetsControllerCompat
 import app.wikitoons.R
 
 internal val BrandFontFamily = FontFamily(
-    Font(R.font.baloo_2, FontWeight.Normal),
-    Font(R.font.baloo_2, FontWeight.Medium),
-    Font(R.font.baloo_2, FontWeight.SemiBold),
-    Font(R.font.baloo_2, FontWeight.Bold),
-    Font(R.font.baloo_2, FontWeight.ExtraBold),
+    Font(R.font.poppins_regular, FontWeight.Normal),
+    Font(R.font.poppins_medium, FontWeight.Medium),
+    Font(R.font.poppins_semibold, FontWeight.SemiBold),
+    Font(R.font.poppins_bold, FontWeight.Bold),
+    Font(R.font.poppins_bold, FontWeight.ExtraBold),
 )
 
 private val LightColors = lightColorScheme(
@@ -42,16 +42,16 @@ private val LightColors = lightColorScheme(
     onTertiary = Color(0xFFFFFFFF),
     tertiaryContainer = Color(0xFFE8E8E8),
     onTertiaryContainer = Color(0xFF1A1A1A),
-    background = Color(0xFFF6F6F6),
+    background = Color(0xFFF3F3F3),
     onBackground = Color(0xFF141414),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF141414),
-    surfaceVariant = Color(0xFFECECEC),
+    surfaceVariant = Color(0xFFE9E9E9),
     onSurfaceVariant = Color(0xFF666666),
     surfaceContainerLowest = Color(0xFFFFFFFF),
     surfaceContainerLow = Color(0xFFFAFAFA),
-    surfaceContainer = Color(0xFFF0F0F0),
-    surfaceContainerHigh = Color(0xFFEAEAEA),
+    surfaceContainer = Color(0xFFEDEDED),
+    surfaceContainerHigh = Color(0xFFE4E4E4),
     surfaceContainerHighest = Color(0xFFE4E4E4),
     surfaceBright = Color(0xFFFFFFFF),
     surfaceDim = Color(0xFFE5E5E5),
@@ -72,19 +72,19 @@ private val DarkColors = darkColorScheme(
     onTertiary = Color(0xFF181818),
     tertiaryContainer = Color(0xFF303030),
     onTertiaryContainer = Color(0xFFECECEC),
-    background = Color(0xFF0C0C0C),
+    background = Color(0xFF121212),
     onBackground = Color(0xFFF2F2F2),
-    surface = Color(0xFF161616),
+    surface = Color(0xFF1D1D1D),
     onSurface = Color(0xFFF2F2F2),
-    surfaceVariant = Color(0xFF262626),
+    surfaceVariant = Color(0xFF2B2B2B),
     onSurfaceVariant = Color(0xFFA8A8A8),
-    surfaceContainerLowest = Color(0xFF101010),
-    surfaceContainerLow = Color(0xFF131313),
-    surfaceContainer = Color(0xFF1C1C1C),
-    surfaceContainerHigh = Color(0xFF252525),
+    surfaceContainerLowest = Color(0xFF171717),
+    surfaceContainerLow = Color(0xFF1A1A1A),
+    surfaceContainer = Color(0xFF222222),
+    surfaceContainerHigh = Color(0xFF2D2D2D),
     surfaceContainerHighest = Color(0xFF303030),
     surfaceBright = Color(0xFF383838),
-    surfaceDim = Color(0xFF0C0C0C),
+    surfaceDim = Color(0xFF121212),
     outline = Color(0xFF3A3A3A),
     outlineVariant = Color(0xFF2B2B2B),
 )
@@ -120,9 +120,9 @@ private val AppTypography = Typography(
         fontSize = 14.sp,
         lineHeight = 18.sp,
     ),
-    bodyLarge = TextStyle(fontSize = 16.sp, lineHeight = 24.sp),
-    bodyMedium = TextStyle(fontSize = 14.sp, lineHeight = 21.sp),
-    bodySmall = TextStyle(fontSize = 12.sp, lineHeight = 18.sp),
+    bodyLarge = TextStyle(fontFamily = BrandFontFamily, fontSize = 16.sp, lineHeight = 24.sp),
+    bodyMedium = TextStyle(fontFamily = BrandFontFamily, fontSize = 14.sp, lineHeight = 21.sp),
+    bodySmall = TextStyle(fontFamily = BrandFontFamily, fontSize = 12.sp, lineHeight = 18.sp),
     labelLarge = TextStyle(
         fontFamily = BrandFontFamily,
         fontWeight = FontWeight.SemiBold,
@@ -138,11 +138,11 @@ private val AppTypography = Typography(
 )
 
 private val AppShapes = Shapes(
-    extraSmall = RoundedCornerShape(12.dp),
-    small = RoundedCornerShape(16.dp),
-    medium = RoundedCornerShape(22.dp),
-    large = RoundedCornerShape(28.dp),
-    extraLarge = RoundedCornerShape(34.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable
