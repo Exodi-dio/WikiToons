@@ -77,7 +77,7 @@ internal fun TitleScreen(
     val darkTheme = isSystemInDarkTheme()
     if (!view.isInEditMode) {
         DisposableEffect(view, darkTheme) {
-            val controller = WindowInsetsControllerCompat(view.context as android.app.Activity, view)
+            val controller = WindowInsetsControllerCompat((view.context as android.app.Activity).window, view)
             controller.isAppearanceLightStatusBars = false
             onDispose { controller.isAppearanceLightStatusBars = !darkTheme }
         }
