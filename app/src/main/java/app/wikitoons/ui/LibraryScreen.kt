@@ -42,6 +42,7 @@ internal fun LibraryScreen(
     onOpen: (Series) -> Unit,
     onToggleSave: (Series) -> Unit,
     onToggleAdult: () -> Unit,
+    onSearch: () -> Unit,
     onExplore: () -> Unit,
 ) {
     var filterName by rememberSaveable { mutableStateOf(LibraryFilter.ALL.name) }
@@ -53,7 +54,7 @@ internal fun LibraryScreen(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        item { BrandHeader(state.adultMode, onToggleAdult = onToggleAdult) }
+        item { BrandHeader(state.adultMode, onToggleAdult = onToggleAdult, onSearch = onSearch) }
         item {
             ScreenHeading(
                 title = "Your library",

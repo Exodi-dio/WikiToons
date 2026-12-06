@@ -1,6 +1,7 @@
 package app.wikitoons.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -22,9 +23,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -53,12 +53,13 @@ internal fun BrandHeader(
     adultMode: Boolean,
     onToggleAdult: () -> Unit,
     modifier: Modifier = Modifier,
+    onSearch: (() -> Unit)? = null,
 ) {
     Row(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(top = 10.dp),
+            .padding(top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -66,11 +67,23 @@ internal fun BrandHeader(
                 if (isSystemInDarkTheme()) R.drawable.brand_lockup_white else R.drawable.brand_lockup_black,
             ),
             contentDescription = "WikiToons",
-            modifier = Modifier.width(154.dp).height(43.dp),
+            modifier = Modifier.width(138.dp).height(38.dp),
             contentScale = ContentScale.Fit,
             alignment = Alignment.CenterStart,
         )
         Spacer(modifier = Modifier.weight(1f))
+        if (onSearch != null) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceVariant,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+            ) {
+                IconButton(onClick = onSearch, modifier = Modifier.size(42.dp)) {
+                    Icon(Icons.Rounded.Search, contentDescription = "Search", modifier = Modifier.size(21.dp))
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+        }
         Surface(
             shape = CircleShape,
             color = if (adultMode) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
@@ -79,8 +92,8 @@ internal fun BrandHeader(
         ) {
             Text(
                 "18+",
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                style = MaterialTheme.typography.labelLarge,
+                modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+                style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
             )
         }
@@ -118,14 +131,15 @@ internal fun SectionHeader(
             color = MaterialTheme.colorScheme.onBackground,
         )
         if (trailing != null) {
-            Text(trailing, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (onClick != null) {
-            Icon(
-                Icons.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(22.dp).clip(CircleShape).clickable(onClick = onClick),
+            Text(
+                trailing,
+                modifier = if (onClick != null) {
+                    Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 3.dp)
+                } else {
+                    Modifier
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -154,34 +168,6 @@ internal fun FilterPill(
 }
 
 @Composable
-internal fun SaveButton(
-    saved: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val container by animateColorAsState(
-        targetValue = if (saved) SaveYellow else MaterialTheme.colorScheme.primary,
-        label = "save container",
-    )
-    val content = if (saved) SaveYellowInk else MaterialTheme.colorScheme.onPrimary
-    Button(
-        onClick = onClick,
-        modifier = modifier.height(52.dp),
-        shape = CircleShape,
-        colors = ButtonDefaults.buttonColors(containerColor = container, contentColor = content),
-        contentPadding = ButtonDefaults.ContentPadding,
-    ) {
-        Icon(
-            if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(modifier = Modifier.width(9.dp))
-        Text(if (saved) "Saved to your library" else "Save to library", style = MaterialTheme.typography.labelLarge)
-    }
-}
-
-@Composable
 internal fun SaveIconButton(
     saved: Boolean,
     onClick: () -> Unit,
@@ -190,19 +176,19 @@ internal fun SaveIconButton(
 ) {
     val container by animateColorAsState(
         targetValue = when {
-            saved -> SaveYellow
-            onCover -> Color.Black.copy(alpha = 0.58f)
+            saved -> MaterialTheme.colorScheme.primary
+            onCover -> Color.Black.copy(alpha = 0.48f)
             else -> MaterialTheme.colorScheme.surfaceVariant
         },
         label = "save icon container",
     )
     val content = when {
-        saved -> SaveYellowInk
+        saved -> MaterialTheme.colorScheme.onPrimary
         onCover -> Color.White
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(modifier = modifier.size(38.dp), shape = CircleShape, color = container, contentColor = content) {
-        IconButton(onClick = onClick, modifier = Modifier.size(38.dp)) {
+    Surface(modifier = modifier.size(40.dp), shape = CircleShape, color = container, contentColor = content) {
+        IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
             Icon(
                 if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
                 contentDescription = if (saved) "Remove from library" else "Save to library",
@@ -219,31 +205,16 @@ internal fun SeriesCard(
     onOpen: () -> Unit,
     onToggleSave: () -> Unit,
     modifier: Modifier = Modifier,
-    rank: Int? = null,
     showSave: Boolean = false,
 ) {
-    Column(modifier = modifier.clip(RoundedCornerShape(22.dp)).clickable(onClick = onOpen)) {
+    Column(modifier = modifier.clip(RoundedCornerShape(20.dp)).clickable(onClick = onOpen)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.70f)
-                .clip(RoundedCornerShape(22.dp)),
+                .aspectRatio(0.72f)
+                .clip(RoundedCornerShape(20.dp)),
         ) {
             ProviderCover(series, Modifier.fillMaxSize())
-            if (rank != null && series.contentRating != ContentRating.ADULT) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomStart).padding(9.dp),
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.72f),
-                    contentColor = Color.White,
-                ) {
-                    Text(
-                        "$rank",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        style = MaterialTheme.typography.titleMedium,
-                    )
-                }
-            }
             if (showSave) {
                 SaveIconButton(
                     saved = saved,
@@ -256,25 +227,28 @@ internal fun SeriesCard(
                 Surface(
                     modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
                     shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.62f),
+                    color = Color.Black.copy(alpha = 0.58f),
                     contentColor = Color.White,
                 ) {
-                    Text("18+", modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp), style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "18+",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
             }
         }
         Text(
             series.title,
-            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 9.dp),
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 8.dp),
             style = MaterialTheme.typography.titleSmall,
             color = MaterialTheme.colorScheme.onBackground,
-            maxLines = 2,
-            minLines = 2,
+            maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             series.compactMetadata(),
-            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 2.dp),
+            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 1.dp),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -291,16 +265,17 @@ internal fun SearchResultCard(
     onToggleSave: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).clickable(onClick = onOpen),
-        shape = RoundedCornerShape(26.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).clickable(onClick = onOpen),
+        shape = RoundedCornerShape(22.dp),
         color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier = Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
             ProviderCover(
                 series,
-                Modifier.width(88.dp).height(126.dp).clip(RoundedCornerShape(19.dp)),
+                Modifier.width(68.dp).height(92.dp).clip(RoundedCornerShape(16.dp)),
             )
-            Column(modifier = Modifier.padding(start = 13.dp).weight(1f)) {
+            Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(
                     series.title,
                     style = MaterialTheme.typography.titleMedium,
@@ -310,7 +285,7 @@ internal fun SearchResultCard(
                 )
                 Text(
                     series.compactMetadata(),
-                    modifier = Modifier.padding(top = 5.dp),
+                    modifier = Modifier.padding(top = 4.dp),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -319,10 +294,10 @@ internal fun SearchResultCard(
                 if (series.genres.isNotEmpty()) {
                     Text(
                         series.genres.take(3).joinToString(" · "),
-                        modifier = Modifier.padding(top = 5.dp),
+                        modifier = Modifier.padding(top = 4.dp),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -339,14 +314,14 @@ internal fun SearchResultCard(
 @Composable
 internal fun LoadingState(label: String) {
     Column(
-        modifier = Modifier.fillMaxWidth().height(230.dp),
+        modifier = Modifier.fillMaxWidth().height(210.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator(modifier = Modifier.size(30.dp), strokeWidth = 3.dp)
+        CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
         Text(
             label,
-            modifier = Modifier.padding(top = 14.dp),
+            modifier = Modifier.padding(top = 13.dp),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -356,11 +331,12 @@ internal fun LoadingState(label: String) {
 @Composable
 internal fun ErrorCard(message: String, onRetry: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
+        Column(modifier = Modifier.padding(18.dp)) {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 "Try again",
@@ -380,19 +356,19 @@ internal fun EmptyState(
     onAction: (() -> Unit)? = null,
 ) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 34.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 30.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
             painter = painterResource(if (isSystemInDarkTheme()) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black),
             contentDescription = null,
-            modifier = Modifier.width(82.dp).height(82.dp),
+            modifier = Modifier.width(72.dp).height(72.dp),
             contentScale = ContentScale.Fit,
-            alpha = 0.88f,
+            alpha = 0.82f,
         )
         Text(
             title,
-            modifier = Modifier.padding(top = 18.dp),
+            modifier = Modifier.padding(top = 16.dp),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
@@ -405,7 +381,7 @@ internal fun EmptyState(
         if (actionLabel != null && onAction != null) {
             Button(
                 onClick = onAction,
-                modifier = Modifier.padding(top = 18.dp),
+                modifier = Modifier.padding(top = 16.dp),
                 shape = CircleShape,
             ) {
                 Text(actionLabel, style = MaterialTheme.typography.labelLarge)

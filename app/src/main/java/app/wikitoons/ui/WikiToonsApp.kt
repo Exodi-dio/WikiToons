@@ -1,27 +1,31 @@
 package app.wikitoons.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Bookmark
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -61,6 +65,7 @@ internal fun WikiToonsApp(
                             onOpen = viewModel::openSeries,
                             onToggleSave = viewModel::toggleSaved,
                             onToggleAdult = viewModel::toggleAdultMode,
+                            onSearch = { viewModel.selectTab(AppTab.SEARCH) },
                             onRetry = viewModel::refreshHome,
                         )
                         AppTab.SEARCH -> SearchScreen(
@@ -76,6 +81,7 @@ internal fun WikiToonsApp(
                             onOpen = viewModel::openSeries,
                             onToggleSave = viewModel::toggleSaved,
                             onToggleAdult = viewModel::toggleAdultMode,
+                            onSearch = { viewModel.selectTab(AppTab.SEARCH) },
                             onExplore = { viewModel.selectTab(AppTab.HOME) },
                         )
                     }
@@ -94,43 +100,42 @@ private fun AppBottomBar(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-            .height(76.dp),
-        shape = RoundedCornerShape(28.dp),
+            .padding(start = 64.dp, end = 64.dp, bottom = 14.dp)
+            .height(62.dp),
+        shape = CircleShape,
         color = MaterialTheme.colorScheme.surface,
-        tonalElevation = 4.dp,
-        shadowElevation = 8.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 10.dp,
     ) {
-        NavigationBar(
+        Row(
             modifier = Modifier.fillMaxSize(),
-            containerColor = Color.Transparent,
-            tonalElevation = 0.dp,
-            windowInsets = WindowInsets(0, 0, 0, 0),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             AppTab.entries.forEach { tab ->
                 val isSelected = tab == selected
-                NavigationBarItem(
-                    selected = isSelected,
-                    onClick = { onSelected(tab) },
-                    icon = {
-                        androidx.compose.material3.Icon(
-                            when (tab) {
+                Surface(
+                    modifier = Modifier.size(44.dp).clip(CircleShape).clickable { onSelected(tab) },
+                    shape = CircleShape,
+                    color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    contentColor = if (isSelected) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                ) {
+                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = when (tab) {
                                 AppTab.HOME -> Icons.Rounded.Home
                                 AppTab.SEARCH -> Icons.Rounded.Search
-                                AppTab.LIBRARY -> Icons.Rounded.LibraryBooks
+                                AppTab.LIBRARY -> if (isSelected) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder
                             },
                             contentDescription = tab.label,
+                            modifier = Modifier.size(23.dp),
                         )
-                    },
-                    label = { Text(tab.label, style = MaterialTheme.typography.labelMedium) },
-                    colors = NavigationBarItemDefaults.colors(
-                        indicatorColor = MaterialTheme.colorScheme.primary,
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimary,
-                        selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    ),
-                )
+                    }
+                }
             }
         }
     }
