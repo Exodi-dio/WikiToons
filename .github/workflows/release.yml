@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.2
+        default: v0.1.0-alpha.3
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 2
+        default: WikiToons 0.1.0 Alpha 3
 
 permissions:
   contents: write
@@ -36,9 +36,9 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Monochrome discovery prerelease.
+            Polished monochrome discovery prerelease.
 
-            Updates home with a featured-cover carousel and release rails, redesigns title details with an overlapping synopsis card and outlined chapter rows, simplifies navigation, and reduces the launcher glyph. Includes the live catalog engine, branded search, a persistent saved library, system light and dark themes, and an 18+ catalog toggle.
+            Adds the reference navigation dock, a gradient title hero with a high-resolution cover card, more format and genre rails, and a long discovery grid with recently updated and niche titles. The library now searches only saved titles. Chapter loading and saved-library writes no longer block the main thread, and chapter rows render lazily. Includes simplified screen copy, persistent saves, system light and dark themes, and an 18+ catalog toggle.
 
             Requires Android 8 or newer. This is a debug-signed test build; chapter reading is not included yet.
           files: WikiToons-${{ inputs.tag }}-debug.apk

@@ -7,6 +7,12 @@ internal fun List<Series>.withGenre(genre: String?): List<Series> {
     return filter { item -> item.genres.any { it.equals(genre, ignoreCase = true) } }
 }
 
+internal fun List<Series>.matchingLibraryQuery(query: String): List<Series> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return this
+    return filter { series -> series.allTitles.any { title -> title.contains(needle, ignoreCase = true) } }
+}
+
 internal fun recommendedForYou(feed: List<Series>, library: List<Series>): List<Series> {
     val savedIds = library.mapTo(HashSet()) { it.id }
     val preferredGenres = library.flatMap { it.genres }

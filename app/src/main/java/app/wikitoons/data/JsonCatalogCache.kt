@@ -22,10 +22,10 @@ class JsonCatalogCache(context: Context) : CatalogCache, MappingCache, EditionCa
     private val root = File(context.filesDir, "catalog_cache")
 
     override suspend fun popular(adult: Boolean, maxAgeMs: Long): List<Series>? =
-        readSeriesList(File(root, if (adult) "popular_adult.json" else "popular.json"), maxAgeMs)
+        readSeriesList(File(root, if (adult) "popular_adult_v2.json" else "popular_v2.json"), maxAgeMs)
 
     override suspend fun savePopular(adult: Boolean, series: List<Series>) =
-        writeSeriesList(File(root, if (adult) "popular_adult.json" else "popular.json"), series)
+        writeSeriesList(File(root, if (adult) "popular_adult_v2.json" else "popular_v2.json"), series)
 
     override suspend fun search(query: String, maxAgeMs: Long): List<Series>? =
         readSeriesList(File(root, "search/${query.hash()}.json"), maxAgeMs)

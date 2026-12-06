@@ -22,12 +22,18 @@ import app.wikitoons.core.model.Series
 import coil3.compose.AsyncImage
 
 @Composable
-internal fun ProviderCover(series: Series, modifier: Modifier) {
-    var useFallback by remember(series.id, series.coverUrl, series.coverFallbackUrl) {
-        mutableStateOf(series.coverUrl == null && series.coverFallbackUrl != null)
+internal fun ProviderCover(
+    series: Series,
+    modifier: Modifier,
+    highResolution: Boolean = false,
+) {
+    val coverUrl = series.coverUrl?.let { if (highResolution) it.replace(".512.jpg", ".jpg") else it }
+    val fallbackUrl = series.coverFallbackUrl?.let { if (highResolution) it.replace(".512.jpg", ".jpg") else it }
+    var useFallback by remember(series.id, coverUrl, fallbackUrl) {
+        mutableStateOf(coverUrl == null && fallbackUrl != null)
     }
-    var failed by remember(series.id, series.coverUrl, series.coverFallbackUrl) { mutableStateOf(false) }
-    val model = if (useFallback) series.coverFallbackUrl else series.coverUrl
+    var failed by remember(series.id, coverUrl, fallbackUrl) { mutableStateOf(false) }
+    val model = if (useFallback) fallbackUrl else coverUrl
     var loaded by remember(model) { mutableStateOf(false) }
 
     Box(

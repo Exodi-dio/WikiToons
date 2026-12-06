@@ -8,6 +8,7 @@ import app.wikitoons.WikiToonsApplication
 import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -49,6 +50,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
 
     private var homeJob: Job? = null
     private var searchJob: Job? = null
+    private val libraryDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     init {
         refreshHome()
@@ -160,13 +162,19 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     }
 
     fun toggleSaved(series: Series) {
-        app.library.toggle(series)
-        mutableState.update { it.copy(library = app.library.all()) }
+        viewModelScope.launch(libraryDispatcher) {
+            app.library.toggle(series)
+            val saved = app.library.all()
+            mutableState.update { it.copy(library = saved) }
+        }
     }
 
     fun updateSavedCopy(series: Series) {
-        app.library.update(series)
-        mutableState.update { it.copy(library = app.library.all()) }
+        viewModelScope.launch(libraryDispatcher) {
+            app.library.update(series)
+            val saved = app.library.all()
+            mutableState.update { it.copy(library = saved) }
+        }
     }
 
     private suspend fun enrichOrOriginal(series: Series): Series {

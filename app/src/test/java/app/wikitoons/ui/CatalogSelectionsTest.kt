@@ -15,6 +15,21 @@ class CatalogSelectionsTest {
     }
 
     @Test
+    fun `library search matches primary and alternative titles without case sensitivity`() {
+        val translated = action.copy(alternativeTitles = setOf("Action Hero"))
+
+        assertEquals(listOf(translated), listOf(translated, romance).matchingLibraryQuery("hero"))
+        assertEquals(listOf(romance), listOf(action, romance).matchingLibraryQuery("ROMANCE"))
+    }
+
+    @Test
+    fun `blank library search preserves all saved titles`() {
+        val saved = listOf(action, romance)
+
+        assertEquals(saved, saved.matchingLibraryQuery("  "))
+    }
+
+    @Test
     fun `recommendations exclude saved titles`() {
         val feed = listOf(action, romance, fantasy)
 

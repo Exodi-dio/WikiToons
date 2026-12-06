@@ -46,7 +46,6 @@ import app.wikitoons.R
 import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
-import java.util.Locale
 
 @Composable
 internal fun BrandHeader(
@@ -97,19 +96,6 @@ internal fun BrandHeader(
                 fontWeight = FontWeight.Bold,
             )
         }
-    }
-}
-
-@Composable
-internal fun ScreenHeading(title: String, subtitle: String) {
-    Column(modifier = Modifier.padding(top = 2.dp)) {
-        Text(title, style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.onBackground)
-        Text(
-            subtitle,
-            modifier = Modifier.padding(top = 3.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -246,14 +232,6 @@ internal fun SeriesCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            series.compactMetadata(),
-            modifier = Modifier.padding(start = 2.dp, end = 2.dp, top = 1.dp),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
     }
 }
 
@@ -283,24 +261,6 @@ internal fun SearchResultCard(
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Text(
-                    series.compactMetadata(),
-                    modifier = Modifier.padding(top = 4.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (series.genres.isNotEmpty()) {
-                    Text(
-                        series.genres.take(3).joinToString(" · "),
-                        modifier = Modifier.padding(top = 4.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
             }
             SaveIconButton(
                 saved = saved,
@@ -319,12 +279,14 @@ internal fun LoadingState(label: String) {
         verticalArrangement = Arrangement.Center,
     ) {
         CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 3.dp)
-        Text(
-            label,
-            modifier = Modifier.padding(top = 13.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (label.isNotEmpty()) {
+            Text(
+                label,
+                modifier = Modifier.padding(top = 13.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -351,7 +313,7 @@ internal fun ErrorCard(message: String, onRetry: () -> Unit) {
 @Composable
 internal fun EmptyState(
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
 ) {
@@ -372,12 +334,14 @@ internal fun EmptyState(
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
-        Text(
-            subtitle,
-            modifier = Modifier.padding(top = 5.dp),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        if (subtitle != null) {
+            Text(
+                subtitle,
+                modifier = Modifier.padding(top = 5.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
         if (actionLabel != null && onAction != null) {
             Button(
                 onClick = onAction,
@@ -398,9 +362,3 @@ internal val SeriesKind.displayName: String
         SeriesKind.COMIC -> "Comic"
         SeriesKind.UNKNOWN -> "Series"
     }
-
-internal fun Series.compactMetadata(): String = buildList {
-    score?.let { add("★ ${String.format(Locale.US, "%.1f", it.tenPoint)}") }
-    add(kind.displayName)
-    year?.let { add(it.toString()) }
-}.joinToString(" · ")

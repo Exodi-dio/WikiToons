@@ -36,7 +36,7 @@ class MangaDexClient(
             .addQueryParameter("includes[]", "artist")
             .addQueryParameter("order[relevance]", "desc")
             .apply {
-                listOf("ko", "zh", "zh-hk").forEach { addQueryParameter("originalLanguage[]", it) }
+                listOf("ja", "ko", "zh", "zh-hk").forEach { addQueryParameter("originalLanguage[]", it) }
             }
             .apply {
                 val ratings = if (includeAdult) {
@@ -52,20 +52,32 @@ class MangaDexClient(
     }
 
     override suspend fun popular(includeAdult: Boolean): List<Series> {
+        val popular = discovery(limit = 40, order = "followedCount", includeAdult = includeAdult)
+        val recent = try {
+            discovery(limit = 60, order = "latestUploadedChapter", includeAdult = includeAdult)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
+        }
+        return withStatistics(popular) + recent
+    }
+
+    private suspend fun discovery(limit: Int, order: String, includeAdult: Boolean): List<Series> {
         val url = "$baseUrl/manga".toHttpUrl().newBuilder()
-            .addQueryParameter("limit", "24")
+            .addQueryParameter("limit", limit.toString())
             .addQueryParameter("includes[]", "cover_art")
             .addQueryParameter("includes[]", "author")
             .addQueryParameter("includes[]", "artist")
-            .addQueryParameter("order[followedCount]", "desc")
+            .addQueryParameter("order[$order]", "desc")
             .apply {
-                listOf("ko", "zh", "zh-hk").forEach { addQueryParameter("originalLanguage[]", it) }
+                listOf("ja", "ko", "zh", "zh-hk").forEach { addQueryParameter("originalLanguage[]", it) }
                 val ratings = if (includeAdult) listOf("pornographic") else listOf("safe", "suggestive", "erotica")
                 ratings.forEach { addQueryParameter("contentRating[]", it) }
             }
             .build()
         val response: MangaDexListResponse = get(url.toString())
-        return withStatistics(response.data.mapNotNull { it.toSeries() })
+        return response.data.mapNotNull { it.toSeries() }
     }
 
     override suspend fun find(externalNamespace: String, externalId: String): Series? {

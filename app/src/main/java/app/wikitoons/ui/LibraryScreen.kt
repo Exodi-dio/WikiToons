@@ -42,39 +42,37 @@ internal fun LibraryScreen(
     onOpen: (Series) -> Unit,
     onToggleSave: (Series) -> Unit,
     onToggleAdult: () -> Unit,
-    onSearch: () -> Unit,
     onExplore: () -> Unit,
 ) {
     var filterName by rememberSaveable { mutableStateOf(LibraryFilter.ALL.name) }
+    var query by rememberSaveable { mutableStateOf("") }
     val filter = LibraryFilter.valueOf(filterName)
-    val saved = state.library.filter(filter::matches)
+    val saved = state.library
+        .filter(filter::matches)
+        .matchingLibraryQuery(query)
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 20.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { BrandHeader(state.adultMode, onToggleAdult = onToggleAdult, onSearch = onSearch) }
-        item {
-            ScreenHeading(
-                title = "Your library",
-                subtitle = if (state.library.isEmpty()) {
-                    "A home for everything you want to read."
-                } else {
-                    "${state.library.size} ${if (state.library.size == 1) "title" else "titles"}, saved on this device."
-                },
-            )
-        }
+        item { BrandHeader(state.adultMode, onToggleAdult = onToggleAdult) }
         if (state.library.isEmpty()) {
             item {
                 EmptyState(
-                    title = "Your next favorite lives here",
-                    subtitle = "Save a title and it will appear in your library.",
-                    actionLabel = "Explore titles",
+                    title = "No saved titles",
+                    actionLabel = "Explore",
                     onAction = onExplore,
                 )
             }
         } else {
+            item {
+                SearchField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = "Search saved titles",
+                )
+            }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(LibraryFilter.entries) { option ->
@@ -85,20 +83,16 @@ internal fun LibraryScreen(
             if (saved.isEmpty()) {
                 item {
                     EmptyState(
-                        title = "Nothing in this shelf",
-                        subtitle = "Choose another filter to see your saved titles.",
-                        actionLabel = "Show all",
-                        onAction = { filterName = LibraryFilter.ALL.name },
+                        title = "No matches",
+                        actionLabel = "Clear",
+                        onAction = {
+                            query = ""
+                            filterName = LibraryFilter.ALL.name
+                        },
                     )
                 }
             } else {
-                item {
-                    SectionHeader(
-                        if (filter == LibraryFilter.ALL) "Recently saved" else "${filter.label} saved",
-                        trailing = "${saved.size}",
-                    )
-                }
-                items(saved.chunked(2)) { row ->
+                items(saved.chunked(2), key = { row -> row.first().id }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(13.dp)) {
                         row.forEach { series ->
                             SeriesCard(

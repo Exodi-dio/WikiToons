@@ -11,6 +11,8 @@ import org.koitharu.kotatsu.parsers.model.Manga
 import org.koitharu.kotatsu.parsers.model.MangaListFilter
 import org.koitharu.kotatsu.parsers.model.RATING_UNKNOWN
 import org.koitharu.kotatsu.parsers.model.SortOrder
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.time.Instant
 
@@ -21,14 +23,14 @@ class KotatsuProviderGateway(
     private val parser: MangaParser
         get() = parserProvider(providerId)
 
-    override suspend fun search(title: String, includeAdult: Boolean): List<ProviderSeries> {
+    override suspend fun search(title: String, includeAdult: Boolean): List<ProviderSeries> = withContext(Dispatchers.IO) {
         val activeParser = parser
         val contentRatings = if (includeAdult && providerId == "TOONILY") {
             setOf(org.koitharu.kotatsu.parsers.model.ContentRating.ADULT)
         } else {
             emptySet()
         }
-        return activeParser.getList(
+        activeParser.getList(
             offset = 0,
             order = SortOrder.RELEVANCE,
             filter = MangaListFilter(query = title, contentRating = contentRatings),
@@ -47,7 +49,7 @@ class KotatsuProviderGateway(
         }
     }
 
-    override suspend fun chapters(mapping: ProviderMapping): List<Chapter> {
+    override suspend fun chapters(mapping: ProviderMapping): List<Chapter> = withContext(Dispatchers.IO) {
         val activeParser = parser
         require(mapping.providerId == providerId)
         val stub = Manga(
@@ -64,7 +66,7 @@ class KotatsuProviderGateway(
             authors = emptySet(),
             source = activeParser.source,
         )
-        return activeParser.getDetails(stub).chapters.orEmpty().map { chapter ->
+        activeParser.getDetails(stub).chapters.orEmpty().map { chapter ->
             Chapter(
                 id = chapter.id.toString(),
                 title = chapter.title ?: chapter.numberString()?.let { "Chapter $it" } ?: "Unnamed",
