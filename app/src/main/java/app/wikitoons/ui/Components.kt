@@ -135,8 +135,8 @@ internal fun SectionHeader(
 internal fun FilterPill(
     label: String,
     selected: Boolean,
-    onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onClick: () -> Unit,
 ) {
     Surface(
         modifier = modifier.clip(CircleShape).clickable(onClick = onClick),
