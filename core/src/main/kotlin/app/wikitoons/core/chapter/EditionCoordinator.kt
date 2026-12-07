@@ -35,20 +35,20 @@ class EditionCoordinator(
     private val locks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun load(series: Series): EditionResult = locks.getOrPut(series.id) { Mutex() }.withLock {
-        cache?.readEdition("pipeline-v3:${series.id}", EDITION_CACHE_MS)?.let { return@withLock it }
+        cache?.readEdition("pipeline-v4:${series.id}", EDITION_CACHE_MS)?.let { return@withLock it }
 
         val cachedMappings = resolver.cachedMappings(series)
         if (cachedMappings.isNotEmpty()) {
             val cached = loadFromMappings(series, cachedMappings)
             if (cached.selection != null) {
-                cache?.writeEdition("pipeline-v3:${series.id}", cached)
+                cache?.writeEdition("pipeline-v4:${series.id}", cached)
                 return@withLock cached
             }
         }
 
         val result = loadStreaming(series, forceRefresh = cachedMappings.isNotEmpty())
         if (result.selection != null || (result.mappingsFound == 0 && result.providerErrors.isEmpty())) {
-            cache?.writeEdition("pipeline-v3:${series.id}", result)
+            cache?.writeEdition("pipeline-v4:${series.id}", result)
         }
         result
     }
@@ -128,8 +128,10 @@ class EditionCoordinator(
         val chapterOutcomes = outcomes.flatMap { it.chapters }
         val errors = outcomes.flatMap { it.resolution.providerErrors.entries }.associate { it.key to it.value } +
             chapterOutcomes.mapNotNull { outcome -> outcome.providerId?.let { it to outcome.error.orEmpty() } }.toMap()
-        val preferred = mappings.maxByOrNull { ProviderPortfolio.get(it.providerId)?.priority ?: 0 }?.providerId
-        val selection = chapters.select(preferred, chapterOutcomes.mapNotNull { it.chapters })
+        val preferred = mappings.maxByOrNull {
+            ProviderPortfolio.get(it.providerId)?.priorityFor(series) ?: 0
+        }?.providerId
+        val selection = chapters.select(preferred, chapterOutcomes.mapNotNull { it.chapters }, series)
         return EditionResult(
             selection = selection,
             providerErrors = errors,

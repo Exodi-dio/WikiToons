@@ -122,7 +122,7 @@ class CatalogEngine(
     }
 
     private fun enrichmentKey(series: Series): String =
-        (if (series.contentRating == ContentRating.ADULT) "adult-v3:" else "baka-v1:") + series.id
+        (if (series.contentRating == ContentRating.ADULT) "adult-v4:" else "baka-v2:") + series.id
 
     private suspend fun findExternal(namespace: String, externalId: String, anilistId: String?): Series? {
         try {

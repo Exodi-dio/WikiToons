@@ -25,6 +25,7 @@ internal data class AppUiState(
     val selectedTab: AppTab = AppTab.HOME,
     val selectedSeries: Series? = null,
     val selectedCategory: String? = null,
+    val selectedSettingsSection: SettingsSection? = null,
     val showAdultCategory: Boolean = true,
     val home: List<Series> = emptyList(),
     val homeLoading: Boolean = true,
@@ -43,7 +44,9 @@ internal data class AppUiState(
     val updateDownloadProgress: Float? = null,
     val updateMessage: String? = null,
 ) {
-    fun isSaved(seriesId: String): Boolean = library.any { it.id == seriesId }
+    private val savedWorkIndex = SavedWorkIndex(library)
+
+    fun isSaved(series: Series): Boolean = savedWorkIndex.contains(series)
 }
 
 internal class WikiToonsViewModel(application: Application) : AndroidViewModel(application) {
@@ -72,7 +75,21 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     }
 
     fun selectTab(tab: AppTab) {
-        mutableState.update { it.copy(selectedTab = tab) }
+        mutableState.update { it.copy(selectedTab = tab, selectedSettingsSection = null) }
+    }
+
+    fun openSettingsSection(section: SettingsSection) {
+        mutableState.update { it.copy(selectedSettingsSection = section) }
+    }
+
+    fun closeSettingsSection() {
+        mutableState.update {
+            it.copy(selectedSettingsSection = if (it.selectedSettingsSection == SettingsSection.LICENSES) {
+                SettingsSection.ABOUT
+            } else {
+                null
+            })
+        }
     }
 
     fun openSeries(series: Series) {

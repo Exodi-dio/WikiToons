@@ -51,6 +51,14 @@ class MetadataMergerTest {
     }
 
     @Test
+    fun `specific hiatus metadata replaces a generic ongoing status`() {
+        val primary = Series(id = "one", title = "Title", status = "Ongoing")
+        val enrichment = Series(id = "two", title = "Title", status = "Hiatus")
+
+        assertEquals("Hiatus", MetadataMerger.merge(primary, enrichment).status)
+    }
+
+    @Test
     fun `keeps primary identity and enriches fields without averaging ratings`() {
         val mangaDex = Series(
             id = "mangadex:abc",

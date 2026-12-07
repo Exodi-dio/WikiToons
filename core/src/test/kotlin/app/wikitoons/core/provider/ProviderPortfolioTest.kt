@@ -19,6 +19,17 @@ class ProviderPortfolioTest {
     }
 
     @Test
+    fun `manhua and manhwa specialists stay in their catalogs`() {
+        val manhwa = Series(id = "manhwa", title = "Manhwa", kind = SeriesKind.MANHWA)
+        val manhua = Series(id = "manhua", title = "Manhua", kind = SeriesKind.MANHUA)
+
+        assertTrue(ProviderPortfolio.get("TOPMANHUA")!!.supports(manhua))
+        assertFalse(ProviderPortfolio.get("TOPMANHUA")!!.supports(manhwa))
+        assertTrue(ProviderPortfolio.get("VIOLETSCANS")!!.supports(manhwa))
+        assertFalse(ProviderPortfolio.get("VIOLETSCANS")!!.supports(manhua))
+    }
+
+    @Test
     fun `manga providers cannot cross into webtoon resolution`() {
         val manga = Series(id = "manga", title = "Manga", kind = SeriesKind.MANGA)
         val manhwa = Series(id = "manhwa", title = "Manhwa", kind = SeriesKind.MANHWA)

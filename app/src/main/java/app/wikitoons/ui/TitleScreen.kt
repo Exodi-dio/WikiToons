@@ -53,6 +53,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowInsetsControllerCompat
 import app.wikitoons.WikiToonsApplication
+import app.wikitoons.core.chapter.ChapterDateFormatter
+import app.wikitoons.core.chapter.ChapterScheduler
 import app.wikitoons.core.model.Chapter
 import app.wikitoons.core.model.ChapterSelection
 import app.wikitoons.core.model.Series
@@ -60,6 +62,7 @@ import app.wikitoons.core.model.SeriesKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.time.Instant
 
 @Composable
 internal fun TitleScreen(
@@ -67,7 +70,7 @@ internal fun TitleScreen(
     original: Series,
     saved: Boolean,
     suggestions: List<Series>,
-    savedSuggestionIds: Set<String>,
+    isSuggestionSaved: (Series) -> Boolean,
     onToggleSave: (Series) -> Unit,
     onOpenSuggestion: (Series) -> Unit,
     onGenreClick: (String) -> Unit,
@@ -121,6 +124,9 @@ internal fun TitleScreen(
 
     val synopsis = series.synopsis?.takeIf { it.isNotBlank() } ?: "No synopsis available"
     val chapters = remember(selection) { selection?.chapters?.asReversed().orEmpty() }
+    val schedule = remember(selection, series.status) {
+        ChapterScheduler.infer(series.status, selection?.chapters.orEmpty(), Instant.now())
+    }
     val listState = remember(original.id) { LazyListState() }
     LaunchedEffect(original.id) { listState.scrollToItem(0) }
     LazyColumn(
@@ -193,7 +199,7 @@ internal fun TitleScreen(
                     items(suggestions, key = { it.id }) { suggestion ->
                         SeriesCard(
                             series = suggestion,
-                            saved = suggestion.id in savedSuggestionIds,
+                            saved = isSuggestionSaved(suggestion),
                             onOpen = { onOpenSuggestion(suggestion) },
                             onToggleSave = { onToggleSave(suggestion) },
                             modifier = Modifier.width(122.dp),
@@ -201,6 +207,12 @@ internal fun TitleScreen(
                     }
                 }
             }
+        }
+        item {
+            ScheduleCard(
+                schedule = schedule,
+                modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp),
+            )
         }
         item {
             SectionHeader(
@@ -360,8 +372,10 @@ private fun Series.withMissingMetadataFrom(other: Series): Series = copy(
     genres = genres.ifEmpty { other.genres },
     authors = authors.ifEmpty { other.authors },
     artists = artists.ifEmpty { other.artists },
-    status = status ?: other.status,
+    status = other.status ?: status,
     year = year ?: other.year,
+    alternativeTitles = alternativeTitles + other.alternativeTitles,
+    externalIds = externalIds + other.externalIds,
     score = score ?: other.score,
     popularity = popularity ?: other.popularity,
 )
@@ -378,21 +392,33 @@ private fun ChapterCard(chapter: Chapter) {
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 17.dp, vertical = 15.dp)) {
-            val numberLabel = chapter.number?.stripTrailingZeros()?.toPlainString()?.let { "Chapter $it" }
-                ?: chapter.title
-            val subtitle = if (chapter.number == null) "" else chapter.title.replace(chapterPrefix, "").trim()
-            Text(numberLabel, style = MaterialTheme.typography.titleMedium)
-            if (subtitle.isNotEmpty() && !subtitle.equals(numberLabel, ignoreCase = true)) {
-                Text(
-                    subtitle,
-                    modifier = Modifier.padding(top = 3.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
+        Row(
+            modifier = Modifier.padding(horizontal = 17.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                val numberLabel = chapter.number?.stripTrailingZeros()?.toPlainString()?.let { "Chapter $it" }
+                    ?: chapter.title
+                val subtitle = if (chapter.number == null) "" else chapter.title.replace(chapterPrefix, "").trim()
+                Text(numberLabel, style = MaterialTheme.typography.titleMedium)
+                if (subtitle.isNotEmpty() && !subtitle.equals(numberLabel, ignoreCase = true)) {
+                    Text(
+                        subtitle,
+                        modifier = Modifier.padding(top = 3.dp),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            Text(
+                remember(chapter.publishedAt) { ChapterDateFormatter.format(chapter.publishedAt, Instant.now()) },
+                modifier = Modifier.padding(start = 12.dp),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (isSystemInDarkTheme()) Color(0xFFD8CCFF) else Color(0xFF5B467E),
+                maxLines = 1,
+            )
         }
     }
 }

@@ -31,6 +31,43 @@ class ChapterNormalizerTest {
     }
 
     @Test
+    fun `collapses scanlation reuploads with different chapter subtitles`() {
+        val chapters = listOf(
+            chapter("main", "Chapter 12"),
+            chapter("reupload", "Ch. 12 - A different translation"),
+            chapter("numbered", "12. Another release"),
+        )
+
+        val result = ChapterNormalizer.normalize(chapters)
+
+        assertEquals(1, result.size)
+        assertEquals("main", result.single().id)
+    }
+
+    @Test
+    fun `removes explicitly tagged non english releases`() {
+        val chapters = listOf(
+            chapter("english", "Chapter 12 [EN]"),
+            chapter("spanish", "Chapter 12 [ES]"),
+            chapter("portuguese", "Portuguese: Chapter 12"),
+            chapter("french", "Chapter 12 - French"),
+        )
+
+        val result = ChapterNormalizer.normalize(chapters)
+
+        assertEquals(listOf("english"), result.map { it.id })
+    }
+
+    @Test
+    fun `distinct unnamed releases are not collapsed`() {
+        val result = ChapterNormalizer.normalize(
+            listOf(chapter("first", "Unnamed"), chapter("second", "Unnamed")),
+        )
+
+        assertEquals(2, result.size)
+    }
+
+    @Test
     fun `labelled title number overrides inconsistent provider sequence`() {
         val result = ChapterNormalizer.normalize(
             listOf(

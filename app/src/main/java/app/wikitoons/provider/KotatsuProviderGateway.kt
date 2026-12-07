@@ -66,17 +66,25 @@ class KotatsuProviderGateway(
             authors = emptySet(),
             source = activeParser.source,
         )
-        activeParser.getDetails(stub).chapters.orEmpty().map { chapter ->
-            Chapter(
-                id = chapter.id.toString(),
-                title = chapter.title ?: chapter.numberString()?.let { "Chapter $it" } ?: "Unnamed",
-                number = chapter.number.takeIf { it > 0f }?.let { BigDecimal.valueOf(it.toDouble()) },
-                volume = chapter.volume.takeIf { it > 0 },
-                publishedAt = chapter.uploadDate.takeIf { it > 0L }?.let(Instant::ofEpochMilli),
-                url = chapter.url,
-            )
-        }
+        activeParser.getDetails(stub).chapters.orEmpty()
+            .filter { chapter -> providerId != "MANGADEX" || chapter.branch.isEnglishBranch() }
+            .map { chapter ->
+                Chapter(
+                    id = chapter.id.toString(),
+                    title = chapter.title ?: chapter.numberString()?.let { "Chapter $it" } ?: "Unnamed",
+                    number = chapter.number.takeIf { it > 0f }?.let { BigDecimal.valueOf(it.toDouble()) },
+                    volume = chapter.volume.takeIf { it > 0 },
+                    publishedAt = chapter.uploadDate.takeIf { it > 0L }?.let(Instant::ofEpochMilli),
+                    url = chapter.url,
+                )
+            }
     }
+}
+
+private fun String?.isEnglishBranch(): Boolean {
+    if (this == null) return true
+    val language = substringBefore(" (").trim()
+    return language.equals("English", true) || language.equals("EN", true)
 }
 
 private fun ContentType.toSeriesKind(): SeriesKind = when (this) {

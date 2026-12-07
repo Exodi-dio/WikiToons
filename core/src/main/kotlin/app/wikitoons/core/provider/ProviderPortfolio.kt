@@ -21,8 +21,26 @@ data class ProviderDefinition(
     val priority: Int,
 ) {
     fun supports(series: Series): Boolean {
-        val mangaProvider = Coverage.GENERAL_MANGA in coverage
-        return if (series.kind == SeriesKind.MANGA) mangaProvider else !mangaProvider
+        if (series.contentRating == ContentRating.ADULT) return Coverage.ADULT in coverage
+        if (Coverage.ADULT in coverage) return false
+        return when (series.kind) {
+            SeriesKind.MANGA -> Coverage.GENERAL_MANGA in coverage
+            SeriesKind.MANHWA -> Coverage.GENERAL_MANHWA in coverage
+            SeriesKind.MANHUA -> Coverage.GENERAL_MANHUA in coverage
+            SeriesKind.UNKNOWN -> coverage.any {
+                it == Coverage.GENERAL_MANGA || it == Coverage.GENERAL_MANHWA || it == Coverage.GENERAL_MANHUA
+            }
+            SeriesKind.COMIC -> false
+        }
+    }
+
+    fun priorityFor(series: Series): Int {
+        val genreBoost = when {
+            Coverage.ACTION in coverage && series.genres.any { it.equals("Action", true) } -> 8
+            Coverage.ROMANCE in coverage && series.genres.any { it.equals("Romance", true) } -> 8
+            else -> 0
+        }
+        return priority + genreBoost
     }
 }
 
@@ -31,58 +49,58 @@ object ProviderPortfolio {
         ProviderDefinition(
             id = "ASURASCANS",
             displayName = "AsuraComic",
-            coverage = setOf(Coverage.ACTION),
+            coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.ACTION),
             defaultContentRating = ContentRating.MATURE,
-            priority = 100,
+            priority = 112,
         ),
         ProviderDefinition(
             id = "FLAMECOMICS",
             displayName = "FlameComics",
-            coverage = setOf(Coverage.ACTION),
+            coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.ACTION),
             defaultContentRating = ContentRating.MATURE,
-            priority = 95,
+            priority = 108,
         ),
         ProviderDefinition(
             id = "VORTEXSCANS",
             displayName = "VortexScans",
             coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.ACTION),
             defaultContentRating = ContentRating.MATURE,
-            priority = 92,
+            priority = 104,
         ),
         ProviderDefinition(
             id = "VIOLETSCANS",
             displayName = "VioletScans",
-            coverage = setOf(Coverage.ROMANCE),
+            coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.ROMANCE),
             defaultContentRating = ContentRating.GENERAL,
-            priority = 88,
+            priority = 106,
         ),
         ProviderDefinition(
             id = "TOPMANHUA",
             displayName = "ManhuaTop",
             coverage = setOf(Coverage.GENERAL_MANHUA),
             defaultContentRating = ContentRating.GENERAL,
-            priority = 90,
+            priority = 110,
         ),
         ProviderDefinition(
             id = "WEBTOONS_EN",
             displayName = "WEBTOONS",
             coverage = setOf(Coverage.GENERAL_MANHWA),
             defaultContentRating = ContentRating.GENERAL,
-            priority = 108,
+            priority = 120,
         ),
         ProviderDefinition(
             id = "RESETSCANS",
             displayName = "ResetScans",
             coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.ACTION),
             defaultContentRating = ContentRating.MATURE,
-            priority = 86,
+            priority = 100,
         ),
         ProviderDefinition(
             id = "MANGADEX",
             displayName = "MangaDex",
             coverage = setOf(Coverage.GENERAL_MANGA),
             defaultContentRating = ContentRating.MATURE,
-            priority = 110,
+            priority = 118,
         ),
         ProviderDefinition(
             id = "MANGAKATANA",
@@ -96,7 +114,7 @@ object ProviderPortfolio {
             displayName = "MANGA Plus",
             coverage = setOf(Coverage.GENERAL_MANGA),
             defaultContentRating = ContentRating.GENERAL,
-            priority = 106,
+            priority = 120,
         ),
         ProviderDefinition(
             id = "MANGAKAKALOT",

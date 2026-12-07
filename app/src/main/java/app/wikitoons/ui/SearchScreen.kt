@@ -61,7 +61,6 @@ internal fun SearchScreen(
 ) {
     val query = state.query.trim()
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val savedIds = state.library.mapTo(HashSet()) { it.id }
     val categories = if (state.showAdultCategory) browseCategories else browseCategories - WikiToonsViewModel.ADULT_CATEGORY
 
     LazyColumn(
@@ -94,7 +93,7 @@ internal fun SearchScreen(
                 items(state.searchResults, key = { it.id }) { series ->
                     SearchResultCard(
                         series = series,
-                        saved = series.id in savedIds,
+                        saved = state.isSaved(series),
                         onOpen = { onOpen(series) },
                         onToggleSave = { onToggleSave(series) },
                     )
@@ -119,7 +118,7 @@ internal fun SearchScreen(
                     TitleGridRow(
                         row = row,
                         columns = 3,
-                        savedIds = savedIds,
+                        isSaved = state::isSaved,
                         onOpen = onOpen,
                         onToggleSave = onToggleSave,
                     )

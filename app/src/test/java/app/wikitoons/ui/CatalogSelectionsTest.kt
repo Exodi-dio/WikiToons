@@ -1,8 +1,11 @@
 package app.wikitoons.ui
 
+import app.wikitoons.core.model.ExternalId
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CatalogSelectionsTest {
@@ -39,6 +42,19 @@ class CatalogSelectionsTest {
 
         assertEquals(listOf(related, fantasy), suggestionsFor(feed, action))
         assertEquals(listOf(otherManga), suggestionsFor(feed, manga))
+    }
+
+    @Test
+    fun `saved index recognizes the same work through another api`() {
+        val saved = action.copy(
+            id = "mangadex:one",
+            externalIds = setOf(ExternalId("anilist", "42")),
+        )
+        val fromGenre = action.copy(id = "mangabaka:two")
+        val index = SavedWorkIndex(listOf(saved))
+
+        assertTrue(index.contains(fromGenre))
+        assertFalse(index.contains(romance))
     }
 
     @Test

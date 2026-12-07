@@ -53,7 +53,6 @@ internal fun HomeScreen(
     val popular = remember(state.home) { state.home.filter { it.kind == SeriesKind.MANHWA }.take(5) }
     val generalFeed = remember(state.home) { state.home.filterNot { it.kind == SeriesKind.MANGA } }
     val rails = remember(state.home, state.library) { homeRails(state.home, state.library) }
-    val savedIds = remember(state.library) { state.library.mapTo(HashSet()) { it.id } }
 
     LazyColumn(
         state = listState,
@@ -80,6 +79,8 @@ internal fun HomeScreen(
                         FeaturedCard(
                             series = series,
                             rank = index + 1,
+                            saved = state.isSaved(series),
+                            onToggleSave = { onToggleSave(series) },
                             onOpen = { onOpen(series) },
                             modifier = Modifier.fillParentMaxWidth(0.90f).height(204.dp),
                         )
@@ -96,7 +97,7 @@ internal fun HomeScreen(
                         val series = rail.items[index]
                         SeriesCard(
                             series = series,
-                            saved = series.id in savedIds,
+                            saved = state.isSaved(series),
                             rank = if (rail.ranked) index + 1 else null,
                             onOpen = { onOpen(series) },
                             onToggleSave = { onToggleSave(series) },
@@ -114,7 +115,7 @@ internal fun HomeScreen(
                     row.forEach { series ->
                         SeriesCard(
                             series = series,
-                            saved = series.id in savedIds,
+                            saved = state.isSaved(series),
                             onOpen = { onOpen(series) },
                             onToggleSave = { onToggleSave(series) },
                             modifier = Modifier.weight(1f),
@@ -172,6 +173,8 @@ private fun homeRails(feed: List<Series>, library: List<Series>): List<HomeRail>
 private fun FeaturedCard(
     series: Series,
     rank: Int?,
+    saved: Boolean,
+    onToggleSave: () -> Unit,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -192,6 +195,14 @@ private fun FeaturedCard(
         )
         if (rank != null) {
             RankBadge(rank, Modifier.align(Alignment.TopStart).padding(12.dp), onCover = true)
+        }
+        if (saved) {
+            SaveIconButton(
+                saved = true,
+                onClick = onToggleSave,
+                onCover = true,
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
+            )
         }
         Column(modifier = Modifier.align(Alignment.BottomStart).padding(16.dp)) {
             Text(

@@ -1,6 +1,7 @@
 package app.wikitoons.core.metadata
 
 import app.wikitoons.core.match.TitleNormalizer
+import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
 
@@ -20,22 +21,31 @@ object CatalogDeduplicator {
         return output.map { it.series }
     }
 
+    fun areSameWork(first: Series, second: Series): Boolean = sameWork(
+        Entry(first, first.allTitles.mapTo(HashSet(), TitleNormalizer::normalize)),
+        second,
+        second.allTitles.mapTo(HashSet(), TitleNormalizer::normalize),
+    )
+
     private fun sameWork(existing: Entry, candidate: Series, candidateTitles: Set<String>): Boolean {
-        val sharedId = existing.series.externalIds.any { a ->
+        val left = existing.series
+        if (left.id == candidate.id) return true
+        val sharedId = left.externalIds.any { a ->
             candidate.externalIds.any { b ->
                 a.namespace.equals(b.namespace, true) && a.value.equals(b.value, true)
             }
         }
         if (sharedId) return true
 
-        val sameTitle = existing.titles.any { it in candidateTitles }
-        val left = existing.series
+        val sameTitle = existing.titles.any { it.isNotEmpty() && it in candidateTitles }
         val compatibleKind = left.kind == candidate.kind || left.kind == SeriesKind.UNKNOWN || candidate.kind == SeriesKind.UNKNOWN
         val compatibleYear = left.year == null || candidate.year == null || left.year == candidate.year
-        return sameTitle && compatibleKind && compatibleYear
+        val compatibleRating = (left.contentRating == ContentRating.ADULT) ==
+            (candidate.contentRating == ContentRating.ADULT)
+        return sameTitle && compatibleKind && compatibleYear && compatibleRating
     }
 
-    private fun merge(primary: Series, duplicate: Series): Series = primary.copy(
+    fun merge(primary: Series, duplicate: Series): Series = primary.copy(
         alternativeTitles = (primary.allTitles + duplicate.allTitles) - primary.title,
         synopsis = primary.synopsis ?: duplicate.synopsis,
         coverUrl = primary.coverUrl ?: duplicate.coverUrl,

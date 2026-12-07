@@ -11,7 +11,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -65,6 +67,7 @@ import kotlin.math.roundToInt
 private sealed interface AppRoute {
     data class Main(val tab: AppTab) : AppRoute
     data class Discover(val category: String) : AppRoute
+    data class SettingsPage(val section: SettingsSection) : AppRoute
     data class Title(val series: Series) : AppRoute
 }
 
@@ -78,9 +81,11 @@ internal fun WikiToonsApp(
     val routeStateHolder = rememberSaveableStateHolder()
     val selectedSeries = state.selectedSeries
     val selectedCategory = state.selectedCategory
+    val selectedSettingsSection = state.selectedSettingsSection
     val route: AppRoute = when {
         selectedSeries != null -> AppRoute.Title(selectedSeries)
         selectedCategory != null -> AppRoute.Discover(selectedCategory)
+        selectedSettingsSection != null -> AppRoute.SettingsPage(selectedSettingsSection)
         else -> AppRoute.Main(state.selectedTab)
     }
 
@@ -89,8 +94,9 @@ internal fun WikiToonsApp(
             AnimatedContent(
                 targetState = route,
                 transitionSpec = {
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { it / 14 }) togetherWith
-                        (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -it / 18 })
+                    val direction = navigationDirection(initialState, targetState)
+                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { direction * it / 3 }) togetherWith
+                        (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -direction * it / 4 })
                 },
                 label = "destination",
             ) { destination ->
@@ -99,12 +105,12 @@ internal fun WikiToonsApp(
                     is AppRoute.Title -> TitleScreen(
                         app = app,
                         original = destination.series,
-                        saved = state.isSaved(destination.series.id),
+                        saved = state.isSaved(destination.series),
                         suggestions = suggestionsFor(
                             if (destination.series.contentRating == ContentRating.ADULT) state.adultCatalog else state.home,
                             destination.series,
                         ),
-                        savedSuggestionIds = state.library.mapTo(HashSet()) { it.id },
+                        isSuggestionSaved = state::isSaved,
                         onToggleSave = viewModel::toggleSaved,
                         onOpenSuggestion = viewModel::openSeries,
                         onGenreClick = viewModel::openGenre,
@@ -124,6 +130,15 @@ internal fun WikiToonsApp(
                                 viewModel.refreshHome()
                             }
                         },
+                    )
+                    is AppRoute.SettingsPage -> SettingsSectionScreen(
+                        section = destination.section,
+                        state = state,
+                        onAdultVisibilityChange = viewModel::setAdultCategoryVisible,
+                        onColumnsChange = viewModel::setLibraryColumns,
+                        onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
+                        onOpenSection = viewModel::openSettingsSection,
+                        onBack = viewModel::closeSettingsSection,
                     )
                     is AppRoute.Main -> MainTabScreen(
                         tab = destination.tab,
@@ -205,8 +220,7 @@ private fun MainTabScreen(
         )
         AppTab.SETTINGS -> SettingsScreen(
             state = state,
-            onAdultVisibilityChange = viewModel::setAdultCategoryVisible,
-            onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
+            onOpenSection = viewModel::openSettingsSection,
         )
     }
 }
@@ -276,6 +290,7 @@ private fun AppBottomBar(
     onSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val darkTheme = isSystemInDarkTheme()
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -283,7 +298,8 @@ private fun AppBottomBar(
             .padding(start = 18.dp, end = 18.dp, bottom = 14.dp)
             .height(78.dp),
         shape = RoundedCornerShape(26.dp),
-        color = Color(0xFF1B1B1B),
+        color = if (darkTheme) Color(0xFF1B1B1B) else Color.White,
+        border = if (darkTheme) null else BorderStroke(1.dp, Color(0xFFE4E4E4)),
         shadowElevation = 20.dp,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(6.dp)) {
@@ -300,13 +316,18 @@ private fun AppBottomBar(
                     .width(segmentWidth)
                     .height(66.dp),
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White,
+                color = if (darkTheme) Color.White else Color(0xFF171717),
             ) {}
             Row(modifier = Modifier.fillMaxSize()) {
                 AppTab.entries.forEach { tab ->
                     val isSelected = tab == selected
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) Color(0xFF171717) else Color(0xFFA3A3A3),
+                        targetValue = when {
+                            isSelected && darkTheme -> Color(0xFF171717)
+                            isSelected -> Color.White
+                            darkTheme -> Color(0xFFA3A3A3)
+                            else -> Color(0xFF737373)
+                        },
                         label = "dock content",
                     )
                     Column(
@@ -342,10 +363,24 @@ private fun AppBottomBar(
     }
 }
 
+private fun navigationDirection(initial: AppRoute, target: AppRoute): Int {
+    if (initial is AppRoute.Main && target is AppRoute.Main) {
+        return if (target.tab.ordinal >= initial.tab.ordinal) 1 else -1
+    }
+    fun AppRoute.depth(): Int = when (this) {
+        is AppRoute.Main -> 0
+        is AppRoute.Discover -> 1
+        is AppRoute.SettingsPage -> if (section == SettingsSection.LICENSES) 2 else 1
+        is AppRoute.Title -> 2
+    }
+    return if (target.depth() >= initial.depth()) 1 else -1
+}
+
 private val AppRoute.stateKey: String
     get() = when (this) {
         is AppRoute.Main -> "main:${tab.name}"
         is AppRoute.Discover -> "discover:$category"
+        is AppRoute.SettingsPage -> "settings:${section.name}"
         is AppRoute.Title -> "title:${series.id}"
     }
 

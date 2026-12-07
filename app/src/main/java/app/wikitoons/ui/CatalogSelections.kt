@@ -1,7 +1,28 @@
 package app.wikitoons.ui
 
+import app.wikitoons.core.match.TitleNormalizer
+import app.wikitoons.core.metadata.CatalogDeduplicator
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
+
+internal class SavedWorkIndex(private val works: List<Series>) {
+    private val ids = works.mapTo(HashSet()) { it.id }
+    private val externalIds = works.flatMapTo(HashSet()) { work ->
+        work.externalIds.map { identityKey(it.namespace, it.value) }
+    }
+    private val titles = works.flatMapTo(HashSet()) { work ->
+        work.allTitles.map(TitleNormalizer::normalize).filter { it.isNotEmpty() }
+    }
+
+    fun contains(series: Series): Boolean {
+        val possibleMatch = series.id in ids ||
+            series.externalIds.any { identityKey(it.namespace, it.value) in externalIds } ||
+            series.allTitles.any { TitleNormalizer.normalize(it) in titles }
+        return possibleMatch && works.any { CatalogDeduplicator.areSameWork(it, series) }
+    }
+
+    private fun identityKey(namespace: String, value: String) = "${namespace.lowercase()}:${value.lowercase()}"
+}
 
 internal fun List<Series>.withGenre(genre: String?): List<Series> {
     if (genre == null) return this
@@ -16,7 +37,7 @@ internal fun List<Series>.matchingLibraryQuery(query: String): List<Series> {
 
 internal fun suggestionsFor(feed: List<Series>, series: Series): List<Series> {
     val candidates = feed.filter { candidate ->
-        candidate.id != series.id && if (series.kind == SeriesKind.MANGA) {
+        !CatalogDeduplicator.areSameWork(candidate, series) && if (series.kind == SeriesKind.MANGA) {
             candidate.kind == SeriesKind.MANGA
         } else {
             candidate.kind != SeriesKind.MANGA
@@ -28,11 +49,10 @@ internal fun suggestionsFor(feed: List<Series>, series: Series): List<Series> {
                 .thenByDescending { it.popularity ?: 0L },
         )
     val sameKind = candidates.filter { it.kind == series.kind }
-    return (related + sameKind + candidates).distinctBy { it.id }.take(12)
+    return CatalogDeduplicator.deduplicate(related + sameKind + candidates).take(12)
 }
 
 internal fun recommendedForYou(feed: List<Series>, library: List<Series>): List<Series> {
-    val savedIds = library.mapTo(HashSet()) { it.id }
     val preferredGenres = library.flatMap { it.genres }
         .groupingBy { it }
         .eachCount()
@@ -40,7 +60,7 @@ internal fun recommendedForYou(feed: List<Series>, library: List<Series>): List<
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .map { it.key }
         .toSet()
-    val candidates = feed.filterNot { it.id in savedIds }
+    val candidates = feed.filterNot { candidate -> library.any { CatalogDeduplicator.areSameWork(it, candidate) } }
     if (preferredGenres.isEmpty()) return candidates
     return candidates.filter { item -> item.genres.any { it in preferredGenres } }.ifEmpty { candidates }
 }

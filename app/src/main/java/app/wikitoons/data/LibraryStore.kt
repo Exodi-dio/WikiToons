@@ -1,6 +1,7 @@
 package app.wikitoons.data
 
 import android.content.Context
+import app.wikitoons.core.metadata.CatalogDeduplicator
 import app.wikitoons.core.model.Series
 import org.json.JSONArray
 
@@ -10,7 +11,7 @@ class LibraryStore(context: Context) {
     fun all(): List<Series> {
         val raw = preferences.getString(KEY_ITEMS, null) ?: return emptyList()
         return runCatching {
-            JSONArray(raw).toList { it.toSeries() }.distinctBy { it.id }
+            CatalogDeduplicator.deduplicate(JSONArray(raw).toList { it.toSeries() })
         }.getOrDefault(emptyList())
     }
 
@@ -24,7 +25,7 @@ class LibraryStore(context: Context) {
     @Synchronized
     fun update(series: Series) {
         val current = all()
-        if (current.none { it.id == series.id }) return
+        if (current.none { CatalogDeduplicator.areSameWork(it, series) }) return
         write(SavedSeries.update(current, series))
     }
 

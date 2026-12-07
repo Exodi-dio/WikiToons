@@ -40,7 +40,6 @@ internal fun DiscoverScreen(
     }
     val loading = if (adult) state.adultLoading else state.homeLoading
     val error = if (adult) state.adultError else state.homeError
-    val savedIds = state.library.mapTo(HashSet()) { it.id }
 
     LazyColumn(
         state = listState,
@@ -62,7 +61,7 @@ internal fun DiscoverScreen(
             TitleGridRow(
                 row = row,
                 columns = 3,
-                savedIds = savedIds,
+                isSaved = state::isSaved,
                 onOpen = onOpen,
                 onToggleSave = onToggleSave,
             )

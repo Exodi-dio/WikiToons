@@ -32,6 +32,20 @@ class ChapterCoordinatorTest {
     }
 
     @Test
+    fun `fills gaps without repeating preferred chapters`() {
+        val preferred = provider("ASURASCANS", 8)
+        val fallback = provider(
+            id = "FLAMECOMICS",
+            count = 10,
+        )
+        val selected = coordinator.select("ASURASCANS", listOf(preferred, fallback))!!
+
+        assertEquals("ASURASCANS", selected.providerId)
+        assertEquals(10, selected.chapters.size)
+        assertEquals(10, selected.chapters.map { it.number }.distinct().size)
+    }
+
+    @Test
     fun `unhealthy sources do not win on chapter count`() {
         val preferred = provider("ASURASCANS", 8)
         val alternative = provider("FLAMECOMICS", 100).copy(healthy = false)

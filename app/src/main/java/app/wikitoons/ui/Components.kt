@@ -126,7 +126,7 @@ internal fun ScreenHeader(
 internal fun TitleGridRow(
     row: List<Series>,
     columns: Int,
-    savedIds: Set<String>,
+    isSaved: (Series) -> Boolean,
     onOpen: (Series) -> Unit,
     onToggleSave: (Series) -> Unit,
     showSave: Boolean = false,
@@ -135,7 +135,7 @@ internal fun TitleGridRow(
         row.forEach { series ->
             SeriesCard(
                 series = series,
-                saved = series.id in savedIds,
+                saved = isSaved(series),
                 onOpen = { onOpen(series) },
                 onToggleSave = { onToggleSave(series) },
                 modifier = Modifier.weight(1f),
@@ -274,7 +274,7 @@ internal fun SeriesCard(
             if (rank != null) {
                 RankBadge(rank, Modifier.align(Alignment.TopStart).padding(8.dp), onCover = true)
             }
-            if (showSave) {
+            if (showSave || saved) {
                 SaveIconButton(
                     saved = saved,
                     onClick = onToggleSave,

@@ -28,18 +28,18 @@ import androidx.compose.ui.unit.dp
 import app.wikitoons.core.model.Series
 
 private enum class LibraryFilter(val label: String, val emptyLabel: String) {
-    DOWNLOADED("Downloaded", "No downloads"),
-    READ_COMPLETED("Read / completed", "No completed titles"),
-    UNREAD("Unread", "No unread titles");
+    READ("Read", "No read titles"),
+    UNREAD("Unread", "No unread titles"),
+    ALL("All", "No saved titles");
 
     fun matches(series: Series): Boolean = when (this) {
-        DOWNLOADED -> false
-        READ_COMPLETED -> series.isCompleted
-        UNREAD -> !series.isCompleted
+        READ -> series.isRead
+        UNREAD -> !series.isRead
+        ALL -> true
     }
 }
 
-private val Series.isCompleted: Boolean
+private val Series.isRead: Boolean
     get() = status?.contains("complete", ignoreCase = true) == true
 
 @Composable
@@ -50,12 +50,11 @@ internal fun LibraryScreen(
     onColumnsChange: (Int) -> Unit,
     onExplore: () -> Unit,
 ) {
-    var filterName by rememberSaveable { mutableStateOf(LibraryFilter.UNREAD.name) }
+    var filterName by rememberSaveable { mutableStateOf(LibraryFilter.ALL.name) }
     var query by rememberSaveable { mutableStateOf("") }
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
-    val filter = LibraryFilter.valueOf(filterName)
+    val filter = LibraryFilter.entries.firstOrNull { it.name == filterName } ?: LibraryFilter.ALL
     val saved = state.library.filter(filter::matches).matchingLibraryQuery(query)
-    val savedIds = state.library.mapTo(HashSet()) { it.id }
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LazyColumn(
@@ -123,7 +122,7 @@ internal fun LibraryScreen(
                         actionLabel = "Clear",
                         onAction = {
                             query = ""
-                            filterName = LibraryFilter.UNREAD.name
+                            filterName = LibraryFilter.ALL.name
                         },
                     )
                 }
@@ -132,7 +131,7 @@ internal fun LibraryScreen(
                     TitleGridRow(
                         row = row,
                         columns = state.libraryColumns,
-                        savedIds = savedIds,
+                        isSaved = state::isSaved,
                         onOpen = onOpen,
                         onToggleSave = onToggleSave,
                         showSave = true,

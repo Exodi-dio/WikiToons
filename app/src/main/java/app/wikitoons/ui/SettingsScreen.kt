@@ -1,7 +1,9 @@
 package app.wikitoons.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -12,33 +14,31 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,172 +46,388 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.wikitoons.BuildConfig
 import app.wikitoons.R
 
+internal enum class SettingsSection(val title: String) {
+    PREFERENCES("Preferences"),
+    LIBRARY("Library"),
+    ABOUT("About"),
+    LICENSES("Licenses"),
+}
+
 @Composable
 internal fun SettingsScreen(
     state: AppUiState,
-    onAdultVisibilityChange: (Boolean) -> Unit,
-    onCheckUpdates: () -> Unit,
+    onOpenSection: (SettingsSection) -> Unit,
 ) {
-    val context = LocalContext.current
-    var showLicenses by rememberSaveable { mutableStateOf(false) }
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 122.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         item { ScreenHeader("Settings") }
-        item { SectionHeader("Preferences") }
         item {
-            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 17.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Adult category", style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            "Show in Search",
-                            modifier = Modifier.padding(top = 2.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = state.showAdultCategory, onCheckedChange = onAdultVisibilityChange)
-                }
-            }
-        }
-        item { SectionHeader("About", modifier = Modifier.padding(top = 8.dp)) }
-        item {
-            Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
-                Image(
-                    painter = painterResource(
-                        if (isSystemInDarkTheme()) R.drawable.brand_lockup_white else R.drawable.brand_lockup_black,
-                    ),
-                    contentDescription = "WikiToons",
-                    modifier = Modifier.fillMaxWidth().padding(28.dp).height(64.dp),
-                    contentScale = ContentScale.Fit,
+            SettingsGroup {
+                SettingsNavigationRow(
+                    title = "Preferences",
+                    subtitle = "Catalog and content visibility",
+                    icon = Icons.Rounded.Tune,
+                    onClick = { onOpenSection(SettingsSection.PREFERENCES) },
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    title = "Library",
+                    subtitle = "${state.libraryColumns} titles per row",
+                    icon = Icons.Rounded.LibraryBooks,
+                    onClick = { onOpenSection(SettingsSection.LIBRARY) },
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    title = "About",
+                    subtitle = "Updates, version and licenses",
+                    icon = Icons.Rounded.Info,
+                    onClick = { onOpenSection(SettingsSection.ABOUT) },
                 )
             }
         }
-        item {
-            SettingsRow(
-                title = "Check for updates",
-                subtitle = if (state.updateChecking) "Checking…" else "Download and install",
-                icon = Icons.Rounded.SystemUpdate,
-                onClick = onCheckUpdates,
-                loading = state.updateChecking,
-            )
+    }
+}
+
+@Composable
+internal fun SettingsSectionScreen(
+    section: SettingsSection,
+    state: AppUiState,
+    onAdultVisibilityChange: (Boolean) -> Unit,
+    onColumnsChange: (Int) -> Unit,
+    onCheckUpdates: () -> Unit,
+    onOpenSection: (SettingsSection) -> Unit,
+    onBack: () -> Unit,
+) {
+    BackHandler(onBack = onBack)
+    val listState = rememberSaveable(section, saver = LazyListState.Saver) { LazyListState() }
+    LazyColumn(
+        state = listState,
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 36.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        item { ScreenHeader(section.title, onBack = onBack) }
+        when (section) {
+            SettingsSection.PREFERENCES -> {
+                item { SettingsCaption("Catalog") }
+                item {
+                    SettingsGroup {
+                        SettingsToggleRow(
+                            title = "Adult category",
+                            subtitle = "Show the separate 18+ catalog in Search",
+                            icon = Icons.Rounded.Tune,
+                            checked = state.showAdultCategory,
+                            onCheckedChange = onAdultVisibilityChange,
+                        )
+                    }
+                }
+                item {
+                    SettingsNote("Adult titles remain separate from Home and general discovery. Turning this off hides the category without changing your saved titles.")
+                }
+            }
+            SettingsSection.LIBRARY -> {
+                item { SettingsCaption("Grid layout") }
+                item {
+                    SettingsGroup {
+                        (2..5).forEach { columns ->
+                            if (columns > 2) SettingsDivider()
+                            SettingsChoiceRow(
+                                title = "$columns titles per row",
+                                subtitle = if (columns == 3) "Balanced cover and title size" else null,
+                                selected = state.libraryColumns == columns,
+                                onClick = { onColumnsChange(columns) },
+                            )
+                        }
+                    }
+                }
+                item { SettingsNote("This layout applies to every saved-title filter and is kept between app launches.") }
+            }
+            SettingsSection.ABOUT -> {
+                item { AboutIdentity() }
+                item { SettingsCaption("Application") }
+                item {
+                    val context = LocalContext.current
+                    SettingsGroup {
+                        SettingsNavigationRow(
+                            title = "Check for updates",
+                            subtitle = if (state.updateChecking) "Checking GitHub releases…" else "Download and install the latest release",
+                            icon = Icons.Rounded.SystemUpdate,
+                            onClick = onCheckUpdates,
+                            loading = state.updateChecking,
+                        )
+                        SettingsDivider()
+                        SettingsNavigationRow(
+                            title = "Star on GitHub",
+                            subtitle = "Follow development and support the project",
+                            icon = Icons.Rounded.Star,
+                            onClick = { openLink(context, "https://github.com/Exodi-dio/WikiToons") },
+                        )
+                        SettingsDivider()
+                        SettingsNavigationRow(
+                            title = "Licenses",
+                            subtitle = "WikiToons and open-source components",
+                            icon = Icons.Rounded.Description,
+                            onClick = { onOpenSection(SettingsSection.LICENSES) },
+                        )
+                    }
+                }
+                item {
+                    SettingsGroup {
+                        SettingsValueRow(
+                            title = "Version",
+                            value = BuildConfig.VERSION_NAME,
+                            icon = Icons.Rounded.Info,
+                        )
+                    }
+                }
+            }
+            SettingsSection.LICENSES -> {
+                item {
+                    SettingsGroup {
+                        LicenseEntry(
+                            title = "WikiToons",
+                            body = "GNU General Public License v3.0. You may use, study, share, and modify WikiToons under the terms of GPL-3.0.",
+                        )
+                        SettingsDivider()
+                        LicenseEntry(
+                            title = "Poppins",
+                            body = "SIL Open Font License 1.1.",
+                        )
+                        SettingsDivider()
+                        LicenseEntry(
+                            title = "Open-source components",
+                            body = "Parser and library licenses remain with their respective authors.",
+                        )
+                    }
+                }
+                item {
+                    val context = LocalContext.current
+                    Button(
+                        onClick = { openLink(context, "https://github.com/Exodi-dio/WikiToons/blob/main/LICENSE") },
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = CircleShape,
+                    ) {
+                        Text("View GPL-3.0 license", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
+            }
         }
-        item {
-            SettingsRow(
-                title = "Star on GitHub",
-                subtitle = "Exodi-dio/WikiToons",
-                icon = Icons.Rounded.Star,
-                onClick = { openLink(context, "https://github.com/Exodi-dio/WikiToons") },
+    }
+}
+
+@Composable
+private fun AboutIdentity() {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+                Image(
+                    painter = painterResource(
+                        if (isSystemInDarkTheme()) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black,
+                    ),
+                    contentDescription = "WikiToons",
+                    modifier = Modifier.padding(18.dp).height(62.dp),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+            Text(
+                "WikiToons",
+                modifier = Modifier.padding(top = 16.dp),
+                style = MaterialTheme.typography.headlineSmall,
             )
-        }
-        item {
-            SettingsRow(
-                title = "Version",
-                subtitle = "${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}",
-                icon = Icons.Rounded.Info,
-            )
-        }
-        item {
-            SettingsRow(
-                title = "Licenses",
-                subtitle = "GPL-3.0 and open-source licenses",
-                icon = Icons.Rounded.Description,
-                onClick = { showLicenses = true },
+            Text(
+                "Discover your next story",
+                modifier = Modifier.padding(top = 4.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
+}
 
-    if (showLicenses) {
-        AlertDialog(
-            onDismissRequest = { showLicenses = false },
-            title = { Text("Licenses") },
-            text = {
-                Column(modifier = Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
-                    Text("WikiToons", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "GNU General Public License v3.0. You may use, study, share, and modify WikiToons under the terms of GPL-3.0.",
-                        modifier = Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text("Poppins", modifier = Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "SIL Open Font License 1.1.",
-                        modifier = Modifier.padding(top = 6.dp),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Text(
-                        "Parser and library licenses remain with their respective authors.",
-                        modifier = Modifier.padding(top = 20.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    showLicenses = false
-                    openLink(context, "https://github.com/Exodi-dio/WikiToons/blob/main/LICENSE")
-                }) {
-                    Text("View license")
-                }
-            },
-            dismissButton = { TextButton(onClick = { showLicenses = false }) { Text("Close") } },
+@Composable
+private fun SettingsCaption(title: String) {
+    Text(
+        title,
+        modifier = Modifier.padding(start = 4.dp, top = 4.dp),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun SettingsNote(text: String) {
+    Text(
+        text,
+        modifier = Modifier.padding(horizontal = 6.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun SettingsGroup(content: @Composable () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Column { content() }
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(start = 68.dp),
+        color = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
+
+@Composable
+private fun SettingsNavigationRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    loading: Boolean = false,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsIcon(icon)
+        Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                subtitle,
+                modifier = Modifier.padding(top = 3.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        if (loading) {
+            CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+        } else {
+            Icon(
+                Icons.Rounded.ChevronRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsToggleRow(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsIcon(icon)
+        Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(
+                subtitle,
+                modifier = Modifier.padding(top = 3.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
+    }
+}
+
+@Composable
+private fun SettingsChoiceRow(
+    title: String,
+    subtitle: String?,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.SemiBold,
+            )
+            if (subtitle != null) {
+                Text(
+                    subtitle,
+                    modifier = Modifier.padding(top = 3.dp),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        if (selected) Icon(Icons.Rounded.Check, contentDescription = "Selected")
+    }
+}
+
+@Composable
+private fun SettingsValueRow(title: String, value: String, icon: ImageVector) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 17.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        SettingsIcon(icon)
+        Text(title, modifier = Modifier.padding(start = 14.dp).weight(1f), style = MaterialTheme.typography.titleMedium)
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun SettingsIcon(icon: ImageVector) {
+    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+        Icon(
+            icon,
+            contentDescription = null,
+            modifier = Modifier.padding(9.dp).size(20.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
 
 @Composable
-private fun SettingsRow(
-    title: String,
-    subtitle: String,
-    icon: ImageVector,
-    modifier: Modifier = Modifier,
-    onClick: (() -> Unit)? = null,
-    loading: Boolean = false,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).then(
-            if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier,
-        ),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
-    ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            Column(modifier = Modifier.padding(start = 14.dp).weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    subtitle,
-                    modifier = Modifier.padding(top = 2.dp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            if (loading) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else if (onClick != null) {
-                Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
+private fun LicenseEntry(title: String, body: String) {
+    Column(modifier = Modifier.padding(18.dp)) {
+        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            body,
+            modifier = Modifier.padding(top = 7.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
-private fun openLink(context: android.content.Context, url: String) {
+private fun openLink(context: Context, url: String) {
     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
 }

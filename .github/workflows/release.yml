@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.5
+        default: v0.1.0-alpha.6
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 5
+        default: WikiToons 0.1.0 Alpha 6
 
 permissions:
   contents: write
@@ -45,9 +45,11 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Functionality and performance prerelease.
+            Navigation, library, metadata, and source-quality prerelease.
 
-            Adds Settings with Adult-category visibility and About actions, independent genre discovery with gesture back, a branded splash, exit confirmation, persistent 2–5 column library layouts, and animated navigation. The in-app updater checks GitHub releases, downloads optimized APKs, and opens the installation prompt. Catalog requests run concurrently, enrichment is title-only, and release builds are minified and resource-shrunk. Adds official WEBTOONS and MANGA Plus support plus additional chapter fallbacks.
+            Adds bidirectional navigation, a white light-mode dock, synchronized saved badges, and canonical title matching across Search, Home, genre feeds, suggestions, and Library. Duplicate saved works are merged automatically. Library filters are now Read, Unread, and All.
 
-            Alpha 5 establishes the persistent signing identity for future in-app upgrades. Install Alpha 5 manually once; subsequent builds can update on top of it. Requires Android 8 or newer. Chapter reading is not included yet.
+            Rebuilds Settings with dedicated Preferences, Library, About, and Licenses pages. Adds metadata-aware series status, clearly labeled release-cadence estimates with countdowns, and chapter release dates. Chapters are deduplicated across re-uploads, explicitly filtered to English, and completed from specialized source fallbacks. Manhwa, manhua, manga, and Adult source routing is more strictly separated.
+
+            Alpha 6 uses the same signing identity as Alpha 5 and can be installed through the Alpha 5 in-app updater. Requires Android 8 or newer. Chapter reading is not included yet.
           files: WikiToons-${{ inputs.tag }}-release.apk
