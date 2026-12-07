@@ -24,9 +24,9 @@ class SeriesResolverTest {
 
     @Test
     fun `provider failure is isolated and reported`() = runTest {
-        val result = SeriesResolver(listOf(FakeGateway("TOONILY", failure = true))).resolve(Series(id = "one", title = "Title"))
+        val result = SeriesResolver(listOf(FakeGateway("ASURASCANS", failure = true))).resolve(Series(id = "one", title = "Title"))
         assertTrue(result.mappings.isEmpty())
-        assertEquals(setOf("TOONILY"), result.failedProviders)
+        assertEquals(setOf("ASURASCANS"), result.failedProviders)
     }
 
     @Test

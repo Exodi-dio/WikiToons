@@ -7,7 +7,7 @@ import java.util.Locale
 
 object ChapterNormalizer {
     private val labelledNumber = Regex("(?i)(?:chapter|chap|ch\\.?|episode|ep\\.?)\\s*#?\\s*(\\d+(?:\\.\\d+)?)")
-    private val leadingNumber = Regex("^\\s*#?\\s*(\\d+(?:\\.\\d+)?)(?:\\s|\\-|:|$)")
+    private val leadingNumber = Regex("^\\s*#?\\s*(\\d+(?:\\.\\d+)?)(?:\\s|\\-|:|\\.(?=\\s)|$)")
     private val specialTitle = Regex("(?i)\\b(?:special|side[ -]?story|extra|omake|bonus)\\b")
     private val bracketedMarker = Regex("[\\[({]\\s*([\\p{L} -]+)\\s*[\\])}]")
     private val languagePrefix = Regex("(?i)^\\s*([a-z]{2}(?:-[a-z]{2})?|english|spanish|espa[nñ]ol|french|fran[cç]ais|german|deutsch|italian|italiano|portuguese|portugu[eê]s|russian|arabic|indonesian|vietnamese|thai|turkish|polish|dutch|japanese|korean|chinese)\\s*[:|]")
