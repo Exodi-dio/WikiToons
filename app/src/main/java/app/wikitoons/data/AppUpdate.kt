@@ -1,0 +1,163 @@
+package app.wikitoons.data
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import app.wikitoons.BuildConfig
+import java.io.File
+import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import org.json.JSONArray
+
+data class AppUpdate(
+    val version: String,
+    val title: String,
+    val notes: String,
+    val downloadUrl: String,
+    val size: Long,
+)
+
+class UpdateRepository(
+    context: Context,
+    private val httpClient: OkHttpClient,
+) {
+    private val appContext = context.applicationContext
+
+    suspend fun checkForUpdate(currentVersion: String): AppUpdate? = withContext(Dispatchers.IO) {
+        val request = Request.Builder()
+            .url(RELEASES_URL)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "WikiToons/${BuildConfig.VERSION_NAME}")
+            .build()
+        httpClient.newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Update check returned HTTP ${response.code}")
+            val releases = JSONArray(response.body.string())
+            if (releases.length() == 0) return@withContext null
+            val release = releases.getJSONObject(0)
+            if (release.optBoolean("draft")) return@withContext null
+            val version = release.getString("tag_name").removePrefix("v")
+            if (!isNewerVersion(version, currentVersion)) return@withContext null
+            val assets = release.getJSONArray("assets")
+            val asset = (0 until assets.length()).asSequence()
+                .map { assets.getJSONObject(it) }
+                .firstOrNull { it.getString("name").endsWith(".apk") }
+                ?: return@withContext null
+            AppUpdate(
+                version = version,
+                title = release.optString("name").ifBlank { "WikiToons $version" },
+                notes = release.optString("body").trim().ifBlank { "Performance and stability improvements." },
+                downloadUrl = asset.getString("browser_download_url"),
+                size = asset.optLong("size"),
+            )
+        }
+    }
+
+    suspend fun download(update: AppUpdate, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
+        val directory = File(appContext.cacheDir, "updates").apply { mkdirs() }
+        val target = File(directory, "WikiToons-${update.version}.apk")
+        if (target.isFile && update.size > 0 && target.length() == update.size) {
+            onProgress(1f)
+            return@withContext target
+        }
+        val temporary = File(directory, "download.tmp")
+        temporary.delete()
+        val request = Request.Builder().url(update.downloadUrl).build()
+        try {
+            httpClient.newBuilder().callTimeout(120, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+                if (!response.isSuccessful) throw IOException("Update download returned HTTP ${response.code}")
+                val total = response.body.contentLength().takeIf { it > 0 } ?: update.size
+                response.body.byteStream().use { input ->
+                    temporary.outputStream().buffered(128 * 1024).use { output ->
+                        val buffer = ByteArray(128 * 1024)
+                        var downloaded = 0L
+                        var lastProgress = -1f
+                        while (true) {
+                            val read = input.read(buffer)
+                            if (read < 0) break
+                            output.write(buffer, 0, read)
+                            downloaded += read
+                            if (total > 0) {
+                                val progress = (downloaded.toFloat() / total).coerceIn(0f, 0.99f)
+                                if (progress - lastProgress >= 0.02f) {
+                                    onProgress(progress)
+                                    lastProgress = progress
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (update.size > 0 && temporary.length() != update.size) throw IOException("Incomplete update download")
+            target.delete()
+            if (!temporary.renameTo(target)) throw IOException("Could not prepare the update")
+            onProgress(1f)
+            target
+        } catch (error: Exception) {
+            temporary.delete()
+            throw error
+        }
+    }
+
+    fun canInstallUpdates(): Boolean = appContext.packageManager.canRequestPackageInstalls()
+
+    fun openInstallPermission() {
+        val intent = Intent(
+            android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+            Uri.parse("package:${appContext.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(intent)
+    }
+
+    fun install(file: File) {
+        val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        appContext.startActivity(intent)
+    }
+
+    private companion object {
+        const val RELEASES_URL = "https://api.github.com/repos/Exodi-dio/WikiToons/releases?per_page=1"
+    }
+}
+
+internal fun isNewerVersion(candidate: String, current: String): Boolean {
+    val candidateParts = VersionParts.parse(candidate)
+    val currentParts = VersionParts.parse(current)
+    compareVersionNumbers(candidateParts.base, currentParts.base).let { if (it != 0) return it > 0 }
+    if (candidateParts.prerelease.isEmpty() != currentParts.prerelease.isEmpty()) {
+        return candidateParts.prerelease.isEmpty()
+    }
+    return compareVersionNumbers(candidateParts.prerelease, currentParts.prerelease) > 0
+}
+
+private data class VersionParts(val base: List<Int>, val prerelease: List<Int>) {
+    companion object {
+        fun parse(version: String): VersionParts {
+            val value = version.removePrefix("v")
+            val base = value.substringBefore('-')
+            val prerelease = value.substringAfter('-', "")
+            return VersionParts(base.numbers(), prerelease.numbers())
+        }
+
+        private fun String.numbers(): List<Int> = if (isBlank()) {
+            emptyList()
+        } else {
+            split('.', '-').map { part -> part.filter { it.isDigit() }.toIntOrNull() ?: 0 }
+        }
+    }
+}
+
+private fun compareVersionNumbers(first: List<Int>, second: List<Int>): Int {
+    val size = maxOf(first.size, second.size)
+    for (index in 0 until size) {
+        val difference = (first.getOrElse(index) { 0 }) - (second.getOrElse(index) { 0 })
+        if (difference != 0) return difference
+    }
+    return 0
+}

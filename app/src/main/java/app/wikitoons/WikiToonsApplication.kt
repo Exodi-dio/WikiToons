@@ -12,6 +12,7 @@ import app.wikitoons.core.resolve.SeriesResolver
 import app.wikitoons.data.AvailabilityStore
 import app.wikitoons.data.JsonCatalogCache
 import app.wikitoons.data.LibraryStore
+import app.wikitoons.data.UpdateRepository
 import app.wikitoons.provider.AppCookieJar
 import app.wikitoons.provider.KotatsuProviders
 import app.wikitoons.provider.ParserHeadersInterceptor
@@ -37,6 +38,8 @@ class WikiToonsApplication : Application() {
         private set
     lateinit var library: LibraryStore
         private set
+    lateinit var updates: UpdateRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -46,6 +49,7 @@ class WikiToonsApplication : Application() {
             .cookieJar(cookieJar)
             .addInterceptor(headersInterceptor)
             .build()
+        updates = UpdateRepository(this, httpClient)
         val loaderContext = WikiToonsLoaderContext(this, httpClient, cookieJar)
         headersInterceptor.context = loaderContext
         gateways = KotatsuProviders(loaderContext).gateways()

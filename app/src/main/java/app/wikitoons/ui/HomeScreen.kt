@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -47,12 +49,14 @@ internal fun HomeScreen(
     onSearch: () -> Unit,
     onRetry: () -> Unit,
 ) {
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val popular = remember(state.home) { state.home.filter { it.kind == SeriesKind.MANHWA }.take(5) }
     val generalFeed = remember(state.home) { state.home.filterNot { it.kind == SeriesKind.MANGA } }
-    val rails = remember(state.home, state.library, state.adultMode) { homeRails(state.home, state.library, state.adultMode) }
+    val rails = remember(state.home, state.library) { homeRails(state.home, state.library) }
     val savedIds = remember(state.library) { state.library.mapTo(HashSet()) { it.id } }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 122.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -68,14 +72,14 @@ internal fun HomeScreen(
             item { LoadingState("") }
         }
         if (popular.isNotEmpty()) {
-            item { SectionHeader(if (state.adultMode) "Spotlight" else "Popular") }
+            item { SectionHeader("Popular") }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(popular.size, key = { "featured-${popular[it].id}" }) { index ->
                         val series = popular[index]
                         FeaturedCard(
                             series = series,
-                            rank = if (state.adultMode) null else index + 1,
+                            rank = index + 1,
                             onOpen = { onOpen(series) },
                             modifier = Modifier.fillParentMaxWidth(0.90f).height(204.dp),
                         )
@@ -123,7 +127,7 @@ internal fun HomeScreen(
     }
 }
 
-private fun homeRails(feed: List<Series>, library: List<Series>, adultMode: Boolean): List<HomeRail> = buildList {
+private fun homeRails(feed: List<Series>, library: List<Series>): List<HomeRail> = buildList {
     val general = feed.filterNot { it.kind == SeriesKind.MANGA }
     val recent = general.drop(40).take(12).ifEmpty { general.drop(5).take(12) }
     if (recent.isNotEmpty()) add(HomeRail("New", recent))
@@ -142,7 +146,7 @@ private fun homeRails(feed: List<Series>, library: List<Series>, adultMode: Bool
     }
 
     val manga = feed.filter { it.kind == SeriesKind.MANGA }.take(12)
-    if (manga.isNotEmpty()) add(HomeRail("Manga", manga, ranked = !adultMode))
+    if (manga.isNotEmpty()) add(HomeRail("Manga", manga, ranked = true))
 
     val niche = general.drop(24).filterNot { it in recent }.take(12)
     if (niche.size >= 4) add(HomeRail("Hidden gems", niche))
@@ -160,7 +164,7 @@ private fun homeRails(feed: List<Series>, library: List<Series>, adultMode: Bool
                         .thenByDescending { it.score?.tenPoint ?: 0f },
                 )
                 .take(12)
-            if (matches.size >= 3) add(HomeRail("Popular in $genre", matches, ranked = !adultMode))
+            if (matches.size >= 3) add(HomeRail("Popular in $genre", matches, ranked = true))
         }
 }
 

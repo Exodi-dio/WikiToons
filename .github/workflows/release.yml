@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.4
+        default: v0.1.0-alpha.5
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 4
+        default: WikiToons 0.1.0 Alpha 5
 
 permissions:
   contents: write
@@ -18,17 +18,26 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    env:
+      WIKITOONS_KEYSTORE: ${{ runner.temp }}/wikitoons.p12
+      WIKITOONS_KEYSTORE_PASSWORD: ${{ secrets.WIKITOONS_KEYSTORE_PASSWORD }}
+      WIKITOONS_KEY_ALIAS: ${{ secrets.WIKITOONS_KEY_ALIAS }}
+      WIKITOONS_KEY_PASSWORD: ${{ secrets.WIKITOONS_KEY_PASSWORD }}
     steps:
       - uses: actions/checkout@v4
+      - name: Prepare update signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.WIKITOONS_KEYSTORE_BASE64 }}
+        run: echo "$KEYSTORE_BASE64" | base64 -d > "$WIKITOONS_KEYSTORE"
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v4
       - name: Test and assemble
-        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleDebug --stacktrace
+        run: ./gradlew :core:test :app:testDebugUnitTest :app:assembleRelease --stacktrace
       - name: Name APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk WikiToons-${{ inputs.tag }}-debug.apk
+        run: cp app/build/outputs/apk/release/app-release.apk WikiToons-${{ inputs.tag }}-release.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ inputs.tag }}
@@ -36,9 +45,9 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Refined catalog browsing prerelease.
+            Functionality and performance prerelease.
 
-            Adds a floating labeled navigation dock, Poppins typography, layered gray palettes, sharper cover cards, ranked category rails, and ten-point ratings. Manhwa and manhua drive general discovery while manga has its own catalog and manga-specific chapter providers. Search adds square cover category tiles for genres, manga, and 18+. Title pages use an adaptive blurred-cover backdrop, stable metadata, clickable genre tags, suggestions, and text-only chapter rows with corrected numbering. Library search remains local and offline with downloaded, read/completed, and unread filters.
+            Adds Settings with Adult-category visibility and About actions, independent genre discovery with gesture back, a branded splash, exit confirmation, persistent 2–5 column library layouts, and animated navigation. The in-app updater checks GitHub releases, downloads optimized APKs, and opens the installation prompt. Catalog requests run concurrently, enrichment is title-only, and release builds are minified and resource-shrunk. Adds official WEBTOONS and MANGA Plus support plus additional chapter fallbacks.
 
-            Requires Android 8 or newer. This is a debug-signed test build; chapter reading is not included yet.
-          files: WikiToons-${{ inputs.tag }}-debug.apk
+            Alpha 5 establishes the persistent signing identity for future in-app upgrades. Install Alpha 5 manually once; subsequent builds can update on top of it. Requires Android 8 or newer. Chapter reading is not included yet.
+          files: WikiToons-${{ inputs.tag }}-release.apk

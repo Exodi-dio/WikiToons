@@ -10,6 +10,8 @@ import app.wikitoons.core.network.RateGate
 import app.wikitoons.core.provider.DiscoveryProvider
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -51,14 +53,15 @@ class MangaDexClient(
         return response.data.mapNotNull { it.toSeries() }
     }
 
-    override suspend fun popular(includeAdult: Boolean): List<Series> {
+    override suspend fun popular(includeAdult: Boolean): List<Series> = coroutineScope {
         val webtoonLanguages = listOf("ko", "zh", "zh-hk")
         val mangaLanguages = listOf("ja")
-        val popular = discovery(40, "followedCount", includeAdult, webtoonLanguages)
-        val recent = safeDiscovery(60, "latestUploadedChapter", includeAdult, webtoonLanguages)
-        val mangaPopular = safeDiscovery(30, "followedCount", includeAdult, mangaLanguages)
-        val mangaRecent = safeDiscovery(30, "latestUploadedChapter", includeAdult, mangaLanguages)
-        return withStatistics(popular + mangaPopular) + recent + mangaRecent
+        val popular = async { discovery(40, "followedCount", includeAdult, webtoonLanguages) }
+        val recent = async { safeDiscovery(60, "latestUploadedChapter", includeAdult, webtoonLanguages) }
+        val mangaPopular = async { safeDiscovery(30, "followedCount", includeAdult, mangaLanguages) }
+        val mangaRecent = async { safeDiscovery(30, "latestUploadedChapter", includeAdult, mangaLanguages) }
+        val rated = withStatistics(popular.await() + mangaPopular.await())
+        rated + recent.await() + mangaRecent.await()
     }
 
     private suspend fun safeDiscovery(

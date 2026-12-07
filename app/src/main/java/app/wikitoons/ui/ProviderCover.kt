@@ -16,10 +16,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import app.wikitoons.R
 import app.wikitoons.core.model.Series
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
 
 @Composable
 internal fun ProviderCover(
@@ -35,6 +37,10 @@ internal fun ProviderCover(
     var failed by remember(series.id, coverUrl, fallbackUrl) { mutableStateOf(false) }
     val model = if (useFallback) fallbackUrl else coverUrl
     var loaded by remember(model) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val request = remember(model) {
+        model?.let { ImageRequest.Builder(context).data(it).crossfade(160).build() }
+    }
 
     Box(
         modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
@@ -51,9 +57,9 @@ internal fun ProviderCover(
                 alpha = 0.16f,
             )
         }
-        if (model != null && !failed) {
+        if (request != null && !failed) {
             AsyncImage(
-                model = model,
+                model = request,
                 contentDescription = series.title,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,

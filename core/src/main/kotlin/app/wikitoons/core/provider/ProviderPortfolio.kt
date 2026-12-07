@@ -64,6 +64,20 @@ object ProviderPortfolio {
             priority = 90,
         ),
         ProviderDefinition(
+            id = "WEBTOONS_EN",
+            displayName = "WEBTOONS",
+            coverage = setOf(Coverage.GENERAL_MANHWA),
+            defaultContentRating = ContentRating.GENERAL,
+            priority = 108,
+        ),
+        ProviderDefinition(
+            id = "RESETSCANS",
+            displayName = "ResetScans",
+            coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.ACTION),
+            defaultContentRating = ContentRating.MATURE,
+            priority = 86,
+        ),
+        ProviderDefinition(
             id = "MANGADEX",
             displayName = "MangaDex",
             coverage = setOf(Coverage.GENERAL_MANGA),
@@ -76,6 +90,20 @@ object ProviderPortfolio {
             coverage = setOf(Coverage.GENERAL_MANGA),
             defaultContentRating = ContentRating.MATURE,
             priority = 94,
+        ),
+        ProviderDefinition(
+            id = "MANGAPLUSPARSER_EN",
+            displayName = "MANGA Plus",
+            coverage = setOf(Coverage.GENERAL_MANGA),
+            defaultContentRating = ContentRating.GENERAL,
+            priority = 106,
+        ),
+        ProviderDefinition(
+            id = "MANGAKAKALOT",
+            displayName = "Mangakakalot",
+            coverage = setOf(Coverage.GENERAL_MANGA),
+            defaultContentRating = ContentRating.MATURE,
+            priority = 90,
         ),
         ProviderDefinition(
             id = "TOONILY",

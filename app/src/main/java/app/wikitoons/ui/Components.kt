@@ -1,5 +1,6 @@
 package app.wikitoons.ui
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.Search
@@ -58,7 +61,7 @@ internal fun BrandHeader(
         modifier = modifier
             .fillMaxWidth()
             .statusBarsPadding()
-            .padding(top = 8.dp),
+            .padding(top = 18.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Image(
@@ -81,8 +84,65 @@ internal fun BrandHeader(
                     Icon(Icons.Rounded.Search, contentDescription = "Search", modifier = Modifier.size(21.dp))
                 }
             }
-            Spacer(modifier = Modifier.width(8.dp))
         }
+    }
+}
+
+@Composable
+internal fun ScreenHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    onBack: (() -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(top = 18.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (onBack != null) {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
+                    Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", modifier = Modifier.size(21.dp))
+                }
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+        }
+        Text(
+            title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.headlineLarge,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        actions()
+    }
+}
+
+@Composable
+internal fun TitleGridRow(
+    row: List<Series>,
+    columns: Int,
+    savedIds: Set<String>,
+    onOpen: (Series) -> Unit,
+    onToggleSave: (Series) -> Unit,
+    showSave: Boolean = false,
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+        row.forEach { series ->
+            SeriesCard(
+                series = series,
+                saved = series.id in savedIds,
+                onOpen = { onOpen(series) },
+                onToggleSave = { onToggleSave(series) },
+                modifier = Modifier.weight(1f),
+                showSave = showSave,
+            )
+        }
+        repeat(columns - row.size) { Spacer(modifier = Modifier.weight(1f)) }
     }
 }
 
@@ -182,11 +242,13 @@ internal fun SaveIconButton(
     }
     Surface(modifier = modifier.size(40.dp), shape = CircleShape, color = container, contentColor = content) {
         IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
-            Icon(
-                if (saved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
-                contentDescription = if (saved) "Remove from library" else "Save to library",
-                modifier = Modifier.size(20.dp),
-            )
+            Crossfade(targetState = saved, label = "save icon") { isSaved ->
+                Icon(
+                    if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    contentDescription = if (isSaved) "Remove from library" else "Save to library",
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
     }
 }

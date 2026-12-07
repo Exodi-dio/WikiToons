@@ -4,6 +4,9 @@ plugins {
     kotlin("plugin.compose")
 }
 
+val updateSigningStore = System.getenv("WIKITOONS_KEYSTORE")?.takeIf { it.isNotBlank() }
+val updateSigningConfigured = updateSigningStore != null
+
 android {
     namespace = "app.wikitoons"
     compileSdk = 36
@@ -12,8 +15,8 @@ android {
         applicationId = "app.wikitoons"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.0-alpha.4"
+        versionCode = 5
+        versionName = "0.1.0-alpha.5"
         buildConfigField(
             "String",
             "PARSERS_BUNDLE_URL",
@@ -44,10 +47,27 @@ android {
         }
     }
 
+    signingConfigs {
+        create("updates") {
+            if (updateSigningConfigured) {
+                storeFile = file(requireNotNull(updateSigningStore))
+                storePassword = System.getenv("WIKITOONS_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("WIKITOONS_KEY_ALIAS")
+                keyPassword = System.getenv("WIKITOONS_KEY_PASSWORD")
+                storeType = "PKCS12"
+            }
+        }
+    }
+
     buildTypes {
+        debug {
+            if (updateSigningConfigured) signingConfig = signingConfigs.getByName("updates")
+        }
         release {
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            isMinifyEnabled = true
+            isShrinkResources = true
+            if (updateSigningConfigured) signingConfig = signingConfigs.getByName("updates")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 }

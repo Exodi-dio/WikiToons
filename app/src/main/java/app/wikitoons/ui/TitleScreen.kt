@@ -1,6 +1,7 @@
 package app.wikitoons.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -19,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -119,7 +121,10 @@ internal fun TitleScreen(
 
     val synopsis = series.synopsis?.takeIf { it.isNotBlank() } ?: "No synopsis available"
     val chapters = remember(selection) { selection?.chapters?.asReversed().orEmpty() }
+    val listState = remember(original.id) { LazyListState() }
+    LaunchedEffect(original.id) { listState.scrollToItem(0) }
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 36.dp),
     ) {
@@ -132,7 +137,7 @@ internal fun TitleScreen(
             )
         }
         item {
-            Column(modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 20.dp)) {
+            Column(modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 20.dp).animateContentSize()) {
                 Text("Synopsis", style = MaterialTheme.typography.titleLarge)
                 Text(
                     synopsis,
@@ -215,7 +220,7 @@ internal fun TitleScreen(
             }
         }
         items(chapters, key = { "chapter-${it.id}" }) { chapter ->
-            Box(modifier = Modifier.padding(start = 18.dp, end = 18.dp, bottom = 10.dp)) {
+            Box(modifier = Modifier.animateItem().padding(start = 18.dp, end = 18.dp, bottom = 10.dp)) {
                 ChapterCard(chapter)
             }
         }
@@ -253,7 +258,7 @@ private fun TitleHero(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(

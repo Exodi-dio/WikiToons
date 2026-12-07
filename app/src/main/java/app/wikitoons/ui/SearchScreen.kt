@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -45,7 +47,7 @@ private val browseCategories = listOf(
     "Thriller",
     "Sci-fi",
     "Slice of life",
-    "18+",
+    WikiToonsViewModel.ADULT_CATEGORY,
 )
 
 @Composable
@@ -58,14 +60,17 @@ internal fun SearchScreen(
     onRetryHome: () -> Unit,
 ) {
     val query = state.query.trim()
-    val selectedCategory = state.selectedCategory
+    val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    val savedIds = state.library.mapTo(HashSet()) { it.id }
+    val categories = if (state.showAdultCategory) browseCategories else browseCategories - WikiToonsViewModel.ADULT_CATEGORY
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 122.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { BrandHeader() }
+        item { ScreenHeader("Search") }
         item {
             SearchField(
                 value = state.query,
@@ -89,7 +94,7 @@ internal fun SearchScreen(
                 items(state.searchResults, key = { it.id }) { series ->
                     SearchResultCard(
                         series = series,
-                        saved = state.isSaved(series.id),
+                        saved = series.id in savedIds,
                         onOpen = { onOpen(series) },
                         onToggleSave = { onToggleSave(series) },
                     )
@@ -97,35 +102,6 @@ internal fun SearchScreen(
                 if (!state.searchLoading && state.searchResults.isEmpty() && state.searchError == null) {
                     item { EmptyState(title = "No results") }
                 }
-            }
-        } else if (selectedCategory != null) {
-            val categoryResults = when (selectedCategory) {
-                "18+" -> state.home
-                "Manga" -> state.home.filter { it.kind == SeriesKind.MANGA }
-                "Manhwa" -> state.home.filter { it.kind == SeriesKind.MANHWA }
-                "Manhua" -> state.home.filter { it.kind == SeriesKind.MANHUA }
-                else -> state.home.withGenre(selectedCategory)
-            }
-            item {
-                SectionHeader(
-                    title = selectedCategory,
-                    trailing = "Clear",
-                    onClick = { onSelectCategory("") },
-                )
-            }
-            if (state.homeLoading && categoryResults.isEmpty()) {
-                item { LoadingState("") }
-            }
-            if (categoryResults.isEmpty() && !state.homeLoading) {
-                item { EmptyState(title = "No titles") }
-            }
-            items(categoryResults, key = { it.id }) { series ->
-                SearchResultCard(
-                    series = series,
-                    saved = state.isSaved(series.id),
-                    onOpen = { onOpen(series) },
-                    onToggleSave = { onToggleSave(series) },
-                )
             }
         } else {
             if (state.homeLoading && state.home.isEmpty()) {
@@ -140,26 +116,21 @@ internal fun SearchScreen(
                     state.home.filterNot { it.kind == SeriesKind.MANGA }.take(12).chunked(3),
                     key = { row -> row.first().id },
                 ) { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(11.dp)) {
-                        row.forEach { series ->
-                            SeriesCard(
-                                series = series,
-                                saved = state.isSaved(series.id),
-                                onOpen = { onOpen(series) },
-                                onToggleSave = { onToggleSave(series) },
-                                modifier = Modifier.weight(1f),
-                            )
-                        }
-                        repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
-                    }
+                    TitleGridRow(
+                        row = row,
+                        columns = 3,
+                        savedIds = savedIds,
+                        onOpen = onOpen,
+                        onToggleSave = onToggleSave,
+                    )
                 }
                 item { SectionHeader("Browse") }
-                items(browseCategories.chunked(2), key = { row -> row.first() }) { row ->
+                items(categories.chunked(2), key = { row -> row.first() }) { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         row.forEach { category ->
                             CategoryCard(
                                 category = category,
-                                sample = categorySample(state.home, category, state.adultMode),
+                                sample = categorySample(state.home, state.adultCatalog, category),
                                 onClick = { onSelectCategory(category) },
                                 modifier = Modifier.weight(1f),
                             )
@@ -172,10 +143,10 @@ internal fun SearchScreen(
     }
 }
 
-private fun categorySample(feed: List<Series>, category: String, adultMode: Boolean): Series? = when (category) {
-    "Manga" -> feed.firstOrNull { it.kind == SeriesKind.MANGA }
-    "18+" -> feed.firstOrNull().takeIf { adultMode }
-    else -> feed.withGenre(category).firstOrNull()
+private fun categorySample(home: List<Series>, adult: List<Series>, category: String): Series? = when (category) {
+    "Manga" -> home.firstOrNull { it.kind == SeriesKind.MANGA }
+    WikiToonsViewModel.ADULT_CATEGORY -> adult.firstOrNull()
+    else -> home.withGenre(category).firstOrNull()
 }
 
 @Composable
