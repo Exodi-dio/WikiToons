@@ -14,11 +14,15 @@ internal object SavedSeries {
     fun update(saved: List<Series>, series: Series): List<Series> {
         val updated = saved.map { existing ->
             if (CatalogDeduplicator.areSameWork(existing, series)) {
-                series.copy(
-                    id = existing.id,
-                    alternativeTitles = (series.allTitles + existing.allTitles) - series.title,
-                    externalIds = series.externalIds + existing.externalIds,
-                )
+                if (existing.id == series.id) {
+                    series
+                } else {
+                    series.copy(
+                        id = existing.id,
+                        alternativeTitles = (series.allTitles + existing.allTitles) - series.title,
+                        externalIds = series.externalIds + existing.externalIds,
+                    )
+                }
             } else {
                 existing
             }
