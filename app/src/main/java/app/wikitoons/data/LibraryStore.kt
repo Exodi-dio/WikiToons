@@ -11,20 +11,22 @@ class LibraryStore(context: Context) {
     fun all(): List<Series> {
         val raw = preferences.getString(KEY_ITEMS, null) ?: return emptyList()
         return runCatching {
-            CatalogDeduplicator.deduplicate(JSONArray(raw).toList { it.toSeries() })
+            JSONArray(raw).toList { it.toSeries() }.distinctBy { it.id }
         }.getOrDefault(emptyList())
     }
 
+    fun canonicalAll(): List<Series> = CatalogDeduplicator.deduplicate(all())
+
     @Synchronized
     fun toggle(series: Series): Boolean {
-        val (updated, saved) = SavedSeries.toggle(all(), series)
+        val (updated, saved) = SavedSeries.toggle(canonicalAll(), series)
         write(updated)
         return saved
     }
 
     @Synchronized
     fun update(series: Series) {
-        val current = all()
+        val current = canonicalAll()
         if (current.none { CatalogDeduplicator.areSameWork(it, series) }) return
         write(SavedSeries.update(current, series))
     }

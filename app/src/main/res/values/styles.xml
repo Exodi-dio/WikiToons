@@ -8,4 +8,11 @@
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
     </style>
+    <style name="Theme.WikiToons.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">#F3F3F3</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/brand_lockup_black</item>
+        <item name="windowSplashScreenIconBackgroundColor">#F3F3F3</item>
+        <item name="windowSplashScreenAnimationDuration">0</item>
+        <item name="postSplashScreenTheme">@style/Theme.WikiToons</item>
+    </style>
 </resources>

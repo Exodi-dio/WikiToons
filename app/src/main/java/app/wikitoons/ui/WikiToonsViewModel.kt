@@ -70,6 +70,10 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     private val libraryDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     init {
+        viewModelScope.launch(libraryDispatcher) {
+            val saved = app.library.canonicalAll()
+            mutableState.update { it.copy(library = saved) }
+        }
         refreshHome()
         checkForUpdates()
     }
@@ -224,7 +228,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     fun toggleSaved(series: Series) {
         viewModelScope.launch(libraryDispatcher) {
             app.library.toggle(series)
-            val saved = app.library.all()
+            val saved = app.library.canonicalAll()
             mutableState.update { it.copy(library = saved) }
         }
     }
@@ -232,7 +236,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     fun updateSavedCopy(series: Series) {
         viewModelScope.launch(libraryDispatcher) {
             app.library.update(series)
-            val saved = app.library.all()
+            val saved = app.library.canonicalAll()
             mutableState.update { it.copy(library = saved) }
         }
     }

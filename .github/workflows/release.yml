@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.6
+        default: v0.1.0-alpha.7
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 6
+        default: WikiToons 0.1.0 Alpha 7
 
 permissions:
   contents: write
@@ -45,11 +45,11 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Navigation, library, metadata, and source-quality prerelease.
+            Startup hotfix and navigation, library, metadata, and source-quality prerelease.
 
-            Adds bidirectional navigation, a white light-mode dock, synchronized saved badges, and canonical title matching across Search, Home, genre feeds, suggestions, and Library. Duplicate saved works are merged automatically. Library filters are now Read, Unread, and All.
+            Alpha 7 replaces the default launcher-icon preview with an immediate branded system splash, removes the artificial splash delay, and moves canonical Library cleanup off the main thread to prevent startup freezes. Home and update checks never hold the splash open.
 
-            Rebuilds Settings with dedicated Preferences, Library, About, and Licenses pages. Adds metadata-aware series status, clearly labeled release-cadence estimates with countdowns, and chapter release dates. Chapters are deduplicated across re-uploads, explicitly filtered to English, and completed from specialized source fallbacks. Manhwa, manhua, manga, and Adult source routing is more strictly separated.
+            Includes Alpha 6: bidirectional navigation, a white light-mode dock, synchronized saved badges, canonical title matching, automatic duplicate Library cleanup, Read/Unread/All filters, reorganized Settings and About pages, metadata-aware schedules with clearly labeled estimates, chapter release dates, English chapter filtering, chapter deduplication, and specialized source routing.
 
-            Alpha 6 uses the same signing identity as Alpha 5 and can be installed through the Alpha 5 in-app updater. Requires Android 8 or newer. Chapter reading is not included yet.
+            Alpha 7 uses the same signing identity as Alpha 5 and Alpha 6 and supports direct in-app upgrades. Requires Android 8 or newer. Chapter reading is not included yet.
           files: WikiToons-${{ inputs.tag }}-release.apk

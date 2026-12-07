@@ -60,7 +60,8 @@ internal fun recommendedForYou(feed: List<Series>, library: List<Series>): List<
         .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
         .map { it.key }
         .toSet()
-    val candidates = feed.filterNot { candidate -> library.any { CatalogDeduplicator.areSameWork(it, candidate) } }
+    val saved = SavedWorkIndex(library)
+    val candidates = feed.filterNot(saved::contains)
     if (preferredGenres.isEmpty()) return candidates
     return candidates.filter { item -> item.genres.any { it in preferredGenres } }.ifEmpty { candidates }
 }
