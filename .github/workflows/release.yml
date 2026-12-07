@@ -19,7 +19,7 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      WIKITOONS_KEYSTORE: ${{ runner.temp }}/wikitoons.p12
+      WIKITOONS_KEYSTORE: /tmp/wikitoons.p12
       WIKITOONS_KEYSTORE_PASSWORD: ${{ secrets.WIKITOONS_KEYSTORE_PASSWORD }}
       WIKITOONS_KEY_ALIAS: ${{ secrets.WIKITOONS_KEY_ALIAS }}
       WIKITOONS_KEY_PASSWORD: ${{ secrets.WIKITOONS_KEY_PASSWORD }}
