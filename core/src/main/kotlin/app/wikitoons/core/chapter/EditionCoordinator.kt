@@ -73,12 +73,12 @@ class EditionCoordinator(
                     channel.receive()
                 } ?: break
                 outcomes += next
-                if (buildResult(outcomes).selection != null) foundReadableEdition = true
+                if (buildResult(series, outcomes).selection != null) foundReadableEdition = true
             }
         } finally {
             jobs.forEach { it.cancel() }
         }
-        buildResult(outcomes)
+        buildResult(series, outcomes)
     }
 
     private suspend fun loadFromMappings(series: Series, mappings: List<ProviderMapping>): EditionResult = coroutineScope {
@@ -90,6 +90,7 @@ class EditionCoordinator(
             }
         }.map { it.await() }
         buildResult(
+            series,
             listOf(
                 StreamOutcome(
                     resolution = ResolutionResult(mappings, emptyList(), emptySet()),
@@ -123,7 +124,7 @@ class EditionCoordinator(
         }
     }
 
-    private fun buildResult(outcomes: List<StreamOutcome>): EditionResult {
+    private fun buildResult(series: Series, outcomes: List<StreamOutcome>): EditionResult {
         val mappings = outcomes.flatMap { it.resolution.mappings }
         val chapterOutcomes = outcomes.flatMap { it.chapters }
         val errors = outcomes.flatMap { it.resolution.providerErrors.entries }.associate { it.key to it.value } +
