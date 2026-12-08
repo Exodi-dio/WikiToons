@@ -207,7 +207,7 @@ internal fun ReaderScreen(
                 }
                 LaunchedEffect(currentPage) {
                     if (listState.firstVisibleItemIndex != currentPage && currentPage in pages.indices) {
-                        listState.animateScrollToItem(currentPage)
+                        listState.scrollToItem(currentPage)
                     }
                 }
                 LazyColumn(

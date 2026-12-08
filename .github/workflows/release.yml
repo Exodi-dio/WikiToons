@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.10
+        default: v0.1.0-alpha.11
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 10
+        default: WikiToons 0.1.0 Alpha 11
 
 permissions:
   contents: write
@@ -45,13 +45,11 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Availability-first catalog, complete downloads, and reader expansion.
+            Feed recovery, reader scrubber, and updater hotfix.
 
-            Replaces broad source fallback with Asura, Flame, WEBTOON, Weeb Central, and MangaFire for Manhwa/Manhua; MangaFire for Manga; and Toonily, Manhwa18.cc, and AllPornComic for Adult. Provider-driven mainstream discovery verifies English chapters before any title can appear, then enriches verified titles with metadata.
+            Restores the working API-driven Home and Search catalogs and their populated cache. Asura and Flame are now the primary Manhwa chapter sources. Removes the blocking catalog-verification layer that left Home empty and slowed the UI.
 
-            Adds Download all, per-chapter circular progress, encrypted/compressed app-private chapter packages, Start/Continue, per-page chapter progress, bookmarks, previous-chapter Read actions, multi-select bulk actions, and Downloaded Library filtering. Updates gains reading history with exact-page resume and multi-delete, plus an app-update download bar.
+            Redesigns the reader scrubber with a page-count-responsive dotted rail, horizontal position indicator, right-edge placement, and monochrome styling. Continuous scrolling synchronizes directly during dragging to prevent jitter. Long-strip, long-strip-with-gaps, paged-vertical, LTR/RTL, downloads, reading history, and bulk chapter actions remain included.
 
-            Adds Komikku-inspired long-strip, long-strip-with-gaps, LTR/RTL, and paged-vertical modes, full-width vertical pages, a draggable page scrubber, and one loading indicator for the active page. Confirmed provider future timestamps are distinguished from estimated schedules. Navigation and persistence work are moved off the UI thread where possible.
-
-            Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
+            The updater now compares recent releases by version rather than relying on GitHub response order, and shows determinate download progress in the prompt and Updates screen. Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
           files: WikiToons-${{ inputs.tag }}-release.apk

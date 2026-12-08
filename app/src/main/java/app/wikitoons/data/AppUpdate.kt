@@ -37,23 +37,27 @@ class UpdateRepository(
         httpClient.newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
             if (!response.isSuccessful) throw IOException("Update check returned HTTP ${response.code}")
             val releases = JSONArray(response.body.string())
-            if (releases.length() == 0) return@withContext null
-            val release = releases.getJSONObject(0)
-            if (release.optBoolean("draft")) return@withContext null
-            val version = release.getString("tag_name").removePrefix("v")
-            if (!isNewerVersion(version, currentVersion)) return@withContext null
-            val assets = release.getJSONArray("assets")
-            val asset = (0 until assets.length()).asSequence()
-                .map { assets.getJSONObject(it) }
-                .firstOrNull { it.getString("name").endsWith(".apk") }
-                ?: return@withContext null
-            AppUpdate(
-                version = version,
-                title = release.optString("name").ifBlank { "WikiToons $version" },
-                notes = release.optString("body").trim().ifBlank { "Performance and stability improvements." },
-                downloadUrl = asset.getString("browser_download_url"),
-                size = asset.optLong("size"),
-            )
+            var newest: AppUpdate? = null
+            for (index in 0 until releases.length()) {
+                val release = releases.getJSONObject(index)
+                if (release.optBoolean("draft")) continue
+                val version = release.getString("tag_name").removePrefix("v")
+                if (!isNewerVersion(version, currentVersion)) continue
+                if (newest != null && !isNewerVersion(version, newest.version)) continue
+                val assets = release.getJSONArray("assets")
+                val asset = (0 until assets.length()).asSequence()
+                    .map { assets.getJSONObject(it) }
+                    .firstOrNull { it.getString("name").endsWith(".apk") }
+                    ?: continue
+                newest = AppUpdate(
+                    version = version,
+                    title = release.optString("name").ifBlank { "WikiToons $version" },
+                    notes = release.optString("body").trim().ifBlank { "Performance and stability improvements." },
+                    downloadUrl = asset.getString("browser_download_url"),
+                    size = asset.optLong("size"),
+                )
+            }
+            newest
         }
     }
 
@@ -122,7 +126,7 @@ class UpdateRepository(
     }
 
     private companion object {
-        const val RELEASES_URL = "https://api.github.com/repos/Exodi-dio/WikiToons/releases?per_page=1"
+        const val RELEASES_URL = "https://api.github.com/repos/Exodi-dio/WikiToons/releases?per_page=10"
     }
 }
 

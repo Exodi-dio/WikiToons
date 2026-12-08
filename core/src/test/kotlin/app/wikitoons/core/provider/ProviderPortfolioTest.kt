@@ -1,6 +1,5 @@
 package app.wikitoons.core.provider
 
-import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
 import org.junit.Assert.assertEquals
@@ -11,34 +10,41 @@ import org.junit.Test
 class ProviderPortfolioTest {
     @Test
     fun `catalog is deliberately small and ids match parser constants`() {
-        assertEquals(8, ProviderPortfolio.all.size)
+        assertEquals(25, ProviderPortfolio.all.size)
         assertEquals(
-            setOf("ASURASCANS", "FLAMECOMICS", "WEBTOONS_EN", "WEEBCENTRAL", "MANGAFIRE_EN", "TOONILY", "MANHWA18CC", "ALLPORN_COMIC"),
+            setOf("ASURASCANS", "FLAMECOMICS", "VORTEXSCANS", "VIOLETSCANS", "TOPMANHUA", "WEBTOONS_EN", "RESETSCANS", "MANGADEX", "MANGAKATANA", "MANGAPLUSPARSER_EN", "MANGAKAKALOT", "MANHUAPLUS", "MANHUAUS", "MANHUAHOT", "MANHUAFAST", "ROKARICOMICS", "DRAKESCANS", "HIVECOMIC", "MAGUSMANGA", "TEMPLESCAN", "TOONILY", "HENTAI20", "MANHWA18CC", "HENTAIWEBTOON", "MANHWA18COM"),
             ProviderPortfolio.all.mapTo(HashSet()) { it.id },
         )
         assertFalse(ProviderPortfolio.isAllowed("RANDOM_SOURCE"))
     }
 
     @Test
-    fun `manhwa and manhua share their dedicated sources`() {
+    fun `manhua and manhwa specialists stay in their catalogs`() {
         val manhwa = Series(id = "manhwa", title = "Manhwa", kind = SeriesKind.MANHWA)
         val manhua = Series(id = "manhua", title = "Manhua", kind = SeriesKind.MANHUA)
 
-        listOf("ASURASCANS", "FLAMECOMICS", "WEBTOONS_EN", "WEEBCENTRAL", "MANGAFIRE_EN").forEach { id ->
-            assertTrue(ProviderPortfolio.get(id)!!.supports(manhwa))
-            assertTrue(ProviderPortfolio.get(id)!!.supports(manhua))
-        }
+        assertTrue(ProviderPortfolio.get("TOPMANHUA")!!.supports(manhua))
+        assertFalse(ProviderPortfolio.get("TOPMANHUA")!!.supports(manhwa))
+        assertTrue(ProviderPortfolio.get("VIOLETSCANS")!!.supports(manhwa))
+        assertFalse(ProviderPortfolio.get("VIOLETSCANS")!!.supports(manhua))
     }
 
     @Test
-    fun `only manga fire serves manga and adult sources stay isolated`() {
+    fun `manga providers cannot cross into webtoon resolution`() {
         val manga = Series(id = "manga", title = "Manga", kind = SeriesKind.MANGA)
-        val adult = Series(id = "adult", title = "Adult", contentRating = ContentRating.ADULT)
+        val manhwa = Series(id = "manhwa", title = "Manhwa", kind = SeriesKind.MANHWA)
 
-        assertTrue(ProviderPortfolio.get("MANGAFIRE_EN")!!.supports(manga))
+        assertTrue(ProviderPortfolio.get("MANGADEX")!!.supports(manga))
+        assertFalse(ProviderPortfolio.get("MANGADEX")!!.supports(manhwa))
         assertFalse(ProviderPortfolio.get("ASURASCANS")!!.supports(manga))
-        assertTrue(ProviderPortfolio.get("TOONILY")!!.supports(adult))
-        assertFalse(ProviderPortfolio.get("MANGAFIRE_EN")!!.supports(adult))
-        assertFalse(ProviderPortfolio.get("ALLPORN_COMIC")!!.supports(manga))
+        assertTrue(ProviderPortfolio.get("ASURASCANS")!!.supports(manhwa))
+    }
+
+    @Test
+    fun `asura and flame lead manhwa resolution`() {
+        val manhwa = Series(id = "manhwa", title = "Manhwa", kind = SeriesKind.MANHWA)
+        val priorities = ProviderPortfolio.all.filter { it.supports(manhwa) }.sortedByDescending { it.priorityFor(manhwa) }
+
+        assertEquals(listOf("ASURASCANS", "FLAMECOMICS"), priorities.take(2).map { it.id })
     }
 }

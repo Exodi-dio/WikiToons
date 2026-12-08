@@ -287,7 +287,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update { it.copy(homeLoading = true, homeError = null) }
         homeJob = viewModelScope.launch {
             try {
-                val results = app.sourceCatalog.popular(includeAdult = false)
+                val results = app.catalog.popular(includeAdult = false)
                     .filter { it.contentRating != ContentRating.ADULT }
                     .filterNot { app.availability.isHidden(it.id) }
                 mutableState.update { it.copy(home = results, homeLoading = false) }
@@ -308,7 +308,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update { it.copy(adultLoading = true, adultError = null) }
         adultJob = viewModelScope.launch {
             try {
-                val results = app.sourceCatalog.popular(includeAdult = true)
+                val results = app.catalog.popular(includeAdult = true)
                     .filter { it.contentRating == ContentRating.ADULT }
                     .filterNot { app.availability.isHidden(it.id) }
                 mutableState.update { it.copy(adultCatalog = results, adultLoading = false) }
@@ -338,7 +338,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         searchJob = viewModelScope.launch {
             delay(280)
             try {
-                val results = app.sourceCatalog.search(query, includeAdult = false)
+                val results = app.catalog.search(query, includeAdult = false)
                     .filter { it.contentRating != ContentRating.ADULT }
                     .filterNot { app.availability.isHidden(it.id) }
                 if (mutableState.value.query.trim() != query) return@launch
