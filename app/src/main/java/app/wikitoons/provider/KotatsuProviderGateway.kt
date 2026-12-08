@@ -7,6 +7,7 @@ import app.wikitoons.core.model.ProviderPage
 import app.wikitoons.core.model.ProviderSeries
 import app.wikitoons.core.model.SeriesKind
 import app.wikitoons.core.provider.ProviderGateway
+import app.wikitoons.core.provider.ProviderPortfolio
 import org.koitharu.kotatsu.parsers.MangaParser
 import org.koitharu.kotatsu.parsers.model.ContentType
 import org.koitharu.kotatsu.parsers.model.Manga

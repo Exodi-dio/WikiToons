@@ -213,7 +213,7 @@ internal fun ReaderScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = if (settings.mode.isContinuous_GAPS) {
+                    verticalArrangement = if (settings.mode == ReadingMode.WEBTOON_GAPS) {
                         Arrangement.spacedBy(12.dp)
                     } else {
                         Arrangement.Top
@@ -339,6 +339,7 @@ internal fun ReaderScreen(
                 onPrevious = { if (chapterIndex > 0) openChapter(request.chapters[chapterIndex - 1]) },
                 onNext = { if (chapterIndex < request.chapters.lastIndex) openChapter(request.chapters[chapterIndex + 1]) },
             )
+        }
         if (pages.size > 1 && (controlsVisible || settings.showPageNumber)) {
             ReaderScrubber(
                 page = currentPage,

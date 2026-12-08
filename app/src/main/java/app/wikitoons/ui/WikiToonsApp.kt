@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikitoons.WikiToonsApplication
+import app.wikitoons.data.ReadingPosition
 import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
 import kotlin.math.roundToInt
@@ -137,7 +138,7 @@ internal fun WikiToonsApp(
                         readingPosition = state.reading.positions[destination.series.id],
                         chapterPositions = state.reading.history.filter { it.series.id == destination.series.id }
                             .associate {
-                                it.chapter.readingKey to app.wikitoons.data.ReadingPosition(
+                                it.chapter.readingKey to ReadingPosition(
                                     it.chapter.readingKey,
                                     it.page,
                                     it.pageCount,
