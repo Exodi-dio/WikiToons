@@ -140,7 +140,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     }
 
     fun openSeries(series: Series) {
-        val saved = mutableState.value.library.firstOrNull { CatalogDeduplicator.areSameWork(it, series) }
+        val saved = mutableState.value.savedWorkIndex.find(series)
         val opened = if (saved == null || saved.id == series.id) {
             series
         } else {

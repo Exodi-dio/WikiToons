@@ -14,11 +14,14 @@ internal class SavedWorkIndex(private val works: List<Series>) {
         work.allTitles.map(TitleNormalizer::normalize).filter { it.isNotEmpty() }
     }
 
-    fun contains(series: Series): Boolean {
+    fun contains(series: Series): Boolean = find(series) != null
+
+    fun find(series: Series): Series? {
         val possibleMatch = series.id in ids ||
             series.externalIds.any { identityKey(it.namespace, it.value) in externalIds } ||
             series.allTitles.any { TitleNormalizer.normalize(it) in titles }
-        return possibleMatch && works.any { CatalogDeduplicator.areSameWork(it, series) }
+        if (!possibleMatch) return null
+        return works.firstOrNull { CatalogDeduplicator.areSameWork(it, series) }
     }
 
     private fun identityKey(namespace: String, value: String) = "${namespace.lowercase()}:${value.lowercase()}"
