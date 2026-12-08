@@ -1,6 +1,7 @@
 package app.wikitoons.provider
 
 import app.wikitoons.core.model.Chapter
+import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.ProviderMapping
 import app.wikitoons.core.model.ProviderPage
 import app.wikitoons.core.model.ProviderSeries
@@ -27,7 +28,7 @@ class KotatsuProviderGateway(
 
     override suspend fun search(title: String, includeAdult: Boolean): List<ProviderSeries> = withContext(Dispatchers.IO) {
         val activeParser = parser
-        val contentRatings = if (includeAdult && providerId == "TOONILY") {
+        val contentRatings = if (includeAdult && ProviderPortfolio.get(providerId)?.defaultContentRating == ContentRating.ADULT) {
             setOf(org.koitharu.kotatsu.parsers.model.ContentRating.ADULT)
         } else {
             emptySet()
@@ -37,6 +38,32 @@ class KotatsuProviderGateway(
             order = SortOrder.RELEVANCE,
             filter = MangaListFilter(query = title, contentRating = contentRatings),
         ).map { manga ->
+            ProviderSeries(
+                providerId = providerId,
+                providerSeriesId = manga.id.toString(),
+                title = manga.title,
+                alternativeTitles = manga.altTitles,
+                authors = manga.authors,
+                kind = activeParser.source.contentType.toSeriesKind(),
+                coverUrl = manga.largeCoverUrl ?: manga.coverUrl,
+                url = manga.publicUrl,
+                path = manga.url,
+            )
+        }
+    }
+
+    override suspend fun popular(includeAdult: Boolean): List<ProviderSeries> = withContext(Dispatchers.IO) {
+        val activeParser = parser
+        val contentRatings = if (includeAdult && ProviderPortfolio.get(providerId)?.defaultContentRating == ContentRating.ADULT) {
+            setOf(org.koitharu.kotatsu.parsers.model.ContentRating.ADULT)
+        } else {
+            emptySet()
+        }
+        activeParser.getList(
+            offset = 0,
+            order = SortOrder.POPULARITY,
+            filter = MangaListFilter(contentRating = contentRatings),
+        ).take(12).map { manga ->
             ProviderSeries(
                 providerId = providerId,
                 providerSeriesId = manga.id.toString(),

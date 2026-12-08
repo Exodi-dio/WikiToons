@@ -68,7 +68,9 @@ internal fun ScheduleCard(schedule: ChapterSchedule, modifier: Modifier = Modifi
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                if (schedule.estimated) ScheduleBadge("Estimated")
+                if (schedule.nextReleaseAt != null) {
+                    ScheduleBadge(if (schedule.estimated) "Estimated" else "Confirmed")
+                }
             }
 
             val next = schedule.nextReleaseAt

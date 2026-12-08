@@ -37,6 +37,7 @@ internal data class ReaderRequest(
     val series: Series,
     val chapters: List<Chapter>,
     val initialChapter: Chapter,
+    val initialPage: Int = 0,
 )
 
 internal data class AppUiState(
@@ -66,6 +67,7 @@ internal data class AppUiState(
     val library: List<Series> = emptyList(),
     val savedWorkIndex: SavedWorkIndex = SavedWorkIndex(library),
     val libraryColumns: Int = 3,
+    val downloadedSeriesIds: Set<String> = emptySet(),
     val availableUpdate: AppUpdate? = null,
     val updateChecking: Boolean = false,
     val updateDownloadProgress: Float? = null,
@@ -104,6 +106,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         viewModelScope.launch(libraryDispatcher) {
             val saved = app.library.canonicalAll()
             mutableState.update { it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved)) }
+            refreshDownloadedSeries()
         }
         refreshHome()
         checkForUpdates()
@@ -112,6 +115,15 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     fun selectTab(tab: AppTab) {
         mutableState.update { it.copy(selectedTab = tab, selectedSettingsSection = null) }
         if (tab == AppTab.UPDATES) refreshChapterUpdates()
+        if (tab == AppTab.LIBRARY) refreshDownloadedSeries()
+    }
+
+    fun refreshDownloadedSeries() {
+        val library = mutableState.value.library
+        viewModelScope.launch(Dispatchers.IO) {
+            val downloaded = library.filter { app.reader.downloadedChapterKeys(it).isNotEmpty() }.mapTo(HashSet()) { it.id }
+            mutableState.update { it.copy(downloadedSeriesIds = downloaded) }
+        }
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -157,9 +169,9 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update { it.copy(selectedSeries = null, readerRequest = null) }
     }
 
-    fun openReader(series: Series, chapters: List<Chapter>, chapter: Chapter) {
+    fun openReader(series: Series, chapters: List<Chapter>, chapter: Chapter, initialPage: Int = 0) {
         mutableState.update {
-            it.copy(readerRequest = ReaderRequest(series, chapters, chapter))
+            it.copy(readerRequest = ReaderRequest(series, chapters, chapter, initialPage))
         }
     }
 
@@ -177,12 +189,49 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update { it.copy(reading = app.reading.snapshot()) }
     }
 
-    fun saveReadingPosition(series: Series, chapter: Chapter, page: Int, pageCount: Int) {
-        app.reading.setPosition(series.id, chapter, page)
-        if (pageCount > 0 && page >= pageCount - 1) {
-            app.reading.setChapterRead(series.id, chapter, true)
-        }
+    fun setChapterBookmark(series: Series, chapter: Chapter, bookmarked: Boolean) {
+        app.reading.setChapterBookmark(series.id, chapter, bookmarked)
         mutableState.update { it.copy(reading = app.reading.snapshot()) }
+    }
+
+    fun setChaptersRead(series: Series, chapters: Collection<Chapter>, read: Boolean) {
+        viewModelScope.launch(libraryDispatcher) {
+            app.reading.setChaptersRead(series.id, chapters.mapTo(HashSet()) { it.readingKey }, read)
+            val snapshot = app.reading.snapshot()
+            mutableState.update { it.copy(reading = snapshot) }
+        }
+    }
+
+    fun setChaptersBookmark(series: Series, chapters: Collection<Chapter>, bookmarked: Boolean) {
+        viewModelScope.launch(libraryDispatcher) {
+            app.reading.setChaptersBookmark(series.id, chapters.mapTo(HashSet()) { it.readingKey }, bookmarked)
+            val snapshot = app.reading.snapshot()
+            mutableState.update { it.copy(reading = snapshot) }
+        }
+    }
+
+    fun markPreviousRead(series: Series, chapters: List<Chapter>, current: Chapter) {
+        val index = chapters.indexOfFirst { it.readingKey == current.readingKey }
+        if (index > 0) setChaptersRead(series, chapters.take(index), true)
+    }
+
+    fun deleteHistory(keys: Set<String>) {
+        viewModelScope.launch(libraryDispatcher) {
+            app.reading.deleteHistory(keys)
+            val snapshot = app.reading.snapshot()
+            mutableState.update { it.copy(reading = snapshot) }
+        }
+    }
+
+    fun saveReadingPosition(series: Series, chapter: Chapter, page: Int, pageCount: Int) {
+        viewModelScope.launch(libraryDispatcher) {
+            app.reading.setPosition(series, chapter, page, pageCount)
+            if (pageCount > 0 && page >= pageCount - 1) {
+                app.reading.setChapterRead(series.id, chapter, true)
+            }
+            val snapshot = app.reading.snapshot()
+            mutableState.update { it.copy(reading = snapshot) }
+        }
     }
 
     fun selectCategory(category: String) {
@@ -238,7 +287,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update { it.copy(homeLoading = true, homeError = null) }
         homeJob = viewModelScope.launch {
             try {
-                val results = app.catalog.popular(includeAdult = false)
+                val results = app.sourceCatalog.popular(includeAdult = false)
                     .filter { it.contentRating != ContentRating.ADULT }
                     .filterNot { app.availability.isHidden(it.id) }
                 mutableState.update { it.copy(home = results, homeLoading = false) }
@@ -259,7 +308,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         mutableState.update { it.copy(adultLoading = true, adultError = null) }
         adultJob = viewModelScope.launch {
             try {
-                val results = app.catalog.popular(includeAdult = true)
+                val results = app.sourceCatalog.popular(includeAdult = true)
                     .filter { it.contentRating == ContentRating.ADULT }
                     .filterNot { app.availability.isHidden(it.id) }
                 mutableState.update { it.copy(adultCatalog = results, adultLoading = false) }
@@ -289,7 +338,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         searchJob = viewModelScope.launch {
             delay(280)
             try {
-                val results = app.catalog.search(query, includeAdult = false)
+                val results = app.sourceCatalog.search(query, includeAdult = false)
                     .filter { it.contentRating != ContentRating.ADULT }
                     .filterNot { app.availability.isHidden(it.id) }
                 if (mutableState.value.query.trim() != query) return@launch

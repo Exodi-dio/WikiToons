@@ -15,6 +15,7 @@ import app.wikitoons.data.JsonCatalogCache
 import app.wikitoons.data.LibraryStore
 import app.wikitoons.data.ReaderRepository
 import app.wikitoons.data.ReadingStore
+import app.wikitoons.data.SourceCatalogEngine
 import app.wikitoons.data.UpdateRepository
 import app.wikitoons.provider.AppCookieJar
 import app.wikitoons.provider.KotatsuProviders
@@ -49,6 +50,8 @@ class WikiToonsApplication : Application() {
         private set
     internal lateinit var chapterUpdates: ChapterUpdatesStore
         private set
+    internal lateinit var sourceCatalog: SourceCatalogEngine
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -77,6 +80,7 @@ class WikiToonsApplication : Application() {
             AniListClient(httpClient),
             cache,
         )
+        sourceCatalog = SourceCatalogEngine(gateways, editions, cache, cache, catalog::enrich)
         ParsersUpdater(this, httpClient, applicationScope).start()
     }
 }

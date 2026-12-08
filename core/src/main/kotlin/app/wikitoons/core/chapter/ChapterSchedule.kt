@@ -33,6 +33,13 @@ object ChapterScheduler {
             return ChapterSchedule(publicationStatus)
         }
 
+        val confirmed = chapters.mapNotNull { it.publishedAt }
+            .filter { it.isAfter(now) }
+            .minOrNull()
+        if (confirmed != null) {
+            return ChapterSchedule(status = publicationStatus, nextReleaseAt = confirmed, estimated = false)
+        }
+
         val releases = chapters.mapNotNull { it.publishedAt }
             .filter { !it.isAfter(now) }
             .distinct()

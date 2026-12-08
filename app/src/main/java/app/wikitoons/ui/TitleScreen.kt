@@ -28,14 +28,19 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.SelectAll
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -65,7 +70,9 @@ import app.wikitoons.core.model.Chapter
 import app.wikitoons.core.model.ChapterSelection
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
+import app.wikitoons.data.ReadingPosition
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -79,10 +86,18 @@ internal fun TitleScreen(
     suggestions: List<Series>,
     isSuggestionSaved: (Series) -> Boolean,
     readChapterKeys: Set<String>,
+    bookmarkedChapterKeys: Set<String>,
+    readingPosition: ReadingPosition?,
+    chapterPositions: Map<String, ReadingPosition>,
     onToggleSave: (Series) -> Unit,
     onOpenSuggestion: (Series) -> Unit,
     onOpenChapter: (List<Chapter>, Chapter) -> Unit,
     onChapterRead: (Chapter, Boolean) -> Unit,
+    onChapterBookmark: (Chapter, Boolean) -> Unit,
+    onChaptersRead: (Collection<Chapter>, Boolean) -> Unit,
+    onChaptersBookmark: (Collection<Chapter>, Boolean) -> Unit,
+    onMarkPreviousRead: (List<Chapter>, Chapter) -> Unit,
+    onDownloadsChanged: () -> Unit,
     onGenreClick: (String) -> Unit,
     onEnriched: (Series) -> Unit,
     onBack: () -> Unit,
@@ -106,6 +121,9 @@ internal fun TitleScreen(
     var chapterAction by remember(original.id) { mutableStateOf<Chapter?>(null) }
     var downloadedKeys by remember(original.id) { mutableStateOf<Set<String>>(emptySet()) }
     var downloadProgress by remember(original.id) { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    var downloadAllProgress by remember(original.id) { mutableStateOf<Float?>(null) }
+    var downloadJob by remember(original.id) { mutableStateOf<Job?>(null) }
+    var selectedChapters by remember(original.id) { mutableStateOf<Set<String>>(emptySet()) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(series.id) {
@@ -141,8 +159,41 @@ internal fun TitleScreen(
     }
 
     val synopsis = series.synopsis?.takeIf { it.isNotBlank() } ?: "No synopsis available"
-    val orderedChapters = remember(selection) { selection?.chapters.orEmpty() }
+    val orderedChapters = remember(selection) {
+        val now = Instant.now()
+        selection?.chapters.orEmpty().filter { it.publishedAt?.isAfter(now) != true }
+    }
     val chapters = remember(orderedChapters) { orderedChapters.asReversed() }
+
+    fun enqueueDownloads(targets: List<Chapter>) {
+        if (downloadJob?.isActive == true) return
+        val pending = targets.filter { it.readingKey !in downloadedKeys && it.readingKey !in downloadProgress }
+        if (pending.isEmpty()) return
+        downloadJob = scope.launch {
+            if (pending.size > 1) downloadAllProgress = 0f
+            pending.forEachIndexed { index, chapter ->
+                downloadProgress = downloadProgress + (chapter.readingKey to 0f)
+                runCatching {
+                    app.reader.downloadChapter(series, chapter) { progress ->
+                        downloadProgress = downloadProgress + (chapter.readingKey to progress)
+                        if (pending.size > 1) {
+                            downloadAllProgress = (index + progress) / pending.size
+                        }
+                    }
+                }.onSuccess {
+                    downloadedKeys = downloadedKeys + chapter.readingKey
+                    onDownloadsChanged()
+                }.onFailure {
+                    error = "Could not download ${chapter.displayLabel()}"
+                }
+                downloadProgress = downloadProgress - chapter.readingKey
+                if (error != null) return@launch
+            }
+            downloadAllProgress = null
+            downloadJob = null
+        }
+    }
+
     val schedule = remember(selection, series.status) {
         ChapterScheduler.infer(series.status, selection?.chapters.orEmpty(), Instant.now())
     }
@@ -157,9 +208,31 @@ internal fun TitleScreen(
             TitleHero(
                 series = series,
                 saved = saved,
+                downloaded = downloadedKeys.isNotEmpty(),
+                downloadProgress = downloadAllProgress,
+                onDownloadAll = { enqueueDownloads(orderedChapters) },
                 onToggleSave = { onToggleSave(series) },
                 onBack = onBack,
             )
+        }
+        if (orderedChapters.isNotEmpty()) {
+            item {
+                val resumeChapter = readingPosition?.let { position ->
+                    orderedChapters.firstOrNull { it.readingKey == position.chapterKey }
+                }
+                Button(
+                    onClick = { onOpenChapter(orderedChapters, resumeChapter ?: orderedChapters.first()) },
+                    modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp),
+                    shape = CircleShape,
+                ) {
+                    Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
+                    Text(
+                        resumeChapter?.displayLabel()?.let { "Continue · $it" } ?: "Start reading",
+                        modifier = Modifier.padding(start = 8.dp),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                }
+            }
         }
         item {
             Column(modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 20.dp).animateContentSize()) {
@@ -233,6 +306,33 @@ internal fun TitleScreen(
                 modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp),
             )
         }
+        if (selectedChapters.isNotEmpty()) {
+            item {
+                val selected = orderedChapters.filter { it.readingKey in selectedChapters }
+                SectionHeader(
+                    title = "${selectedChapters.size} selected",
+                    trailing = "Select all",
+                    onClick = { selectedChapters = orderedChapters.mapTo(HashSet()) { it.readingKey } },
+                    modifier = Modifier.padding(start = 18.dp, end = 18.dp, top = 22.dp),
+                )
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 18.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 10.dp),
+                ) {
+                    item { FilterPill("Bookmark", false) { onChaptersBookmark(selected, true) } }
+                    item { FilterPill("Read", false) { onChaptersRead(selected, true) } }
+                    item { FilterPill("Unread", false) { onChaptersRead(selected, false) } }
+                    item {
+                        FilterPill("Download", false) {
+                            enqueueDownloads(selected)
+                            selectedChapters = emptySet()
+                        }
+                    }
+                    item { FilterPill("Close", false) { selectedChapters = emptySet() } }
+                }
+            }
+        }
         item {
             SectionHeader(
                 title = "Chapters",
@@ -255,10 +355,25 @@ internal fun TitleScreen(
                 ChapterCard(
                     chapter = chapter,
                     read = chapter.readingKey in readChapterKeys,
+                    bookmarked = chapter.readingKey in bookmarkedChapterKeys,
                     downloaded = chapter.readingKey in downloadedKeys,
                     downloadProgress = downloadProgress[chapter.readingKey],
-                    onClick = { onOpenChapter(orderedChapters, chapter) },
+                    selected = chapter.readingKey in selectedChapters,
+                    selectionMode = selectedChapters.isNotEmpty(),
+                    position = chapterPositions[chapter.readingKey],
+                    onClick = {
+                        if (selectedChapters.isNotEmpty()) {
+                            selectedChapters = if (chapter.readingKey in selectedChapters) {
+                                selectedChapters - chapter.readingKey
+                            } else {
+                                selectedChapters + chapter.readingKey
+                            }
+                        } else {
+                            onOpenChapter(orderedChapters, chapter)
+                        }
+                    },
                     onLongClick = { chapterAction = chapter },
+                    onDownload = { enqueueDownloads(listOf(chapter)) },
                 )
             }
         }
@@ -267,6 +382,7 @@ internal fun TitleScreen(
     chapterAction?.let { chapter ->
         val read = chapter.readingKey in readChapterKeys
         val downloaded = chapter.readingKey in downloadedKeys
+        val bookmarked = chapter.readingKey in bookmarkedChapterKeys
         AppFloatingDialog(onDismiss = { chapterAction = null }) {
             Text(
                 chapter.number?.stripTrailingZeros()?.toPlainString()?.let { "Chapter $it" } ?: chapter.title,
@@ -283,6 +399,33 @@ internal fun TitleScreen(
                 modifier = Modifier.padding(top = 10.dp),
             )
             DialogActionButton(
+                title = "Mark previous chapters as read",
+                icon = Icons.Rounded.DoneAll,
+                onClick = {
+                    onMarkPreviousRead(orderedChapters, chapter)
+                    chapterAction = null
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            DialogActionButton(
+                title = if (bookmarked) "Remove bookmark" else "Bookmark chapter",
+                icon = Icons.Rounded.Bookmark,
+                onClick = {
+                    onChapterBookmark(chapter, !bookmarked)
+                    chapterAction = null
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            DialogActionButton(
+                title = "Select chapters",
+                icon = Icons.Rounded.SelectAll,
+                onClick = {
+                    selectedChapters = setOf(chapter.readingKey)
+                    chapterAction = null
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            DialogActionButton(
                 title = if (downloaded) "Remove saved chapter" else "Save chapter offline",
                 icon = if (downloaded) Icons.Rounded.Delete else Icons.Rounded.Download,
                 onClick = {
@@ -290,6 +433,7 @@ internal fun TitleScreen(
                     if (downloaded) {
                         app.reader.deleteChapter(series, chapter)
                         downloadedKeys = downloadedKeys - chapter.readingKey
+                        onDownloadsChanged()
                     } else {
                         scope.launch {
                             downloadProgress = downloadProgress + (chapter.readingKey to 0f)
@@ -321,6 +465,9 @@ internal fun TitleScreen(
 private fun TitleHero(
     series: Series,
     saved: Boolean,
+    downloaded: Boolean,
+    downloadProgress: Float?,
+    onDownloadAll: () -> Unit,
     onToggleSave: () -> Unit,
     onBack: () -> Unit,
 ) {
@@ -361,6 +508,13 @@ private fun TitleHero(
                 }
             }
             Spacer(modifier = Modifier.weight(1f))
+            DownloadControl(
+                downloaded = downloaded,
+                progress = downloadProgress,
+                onClick = onDownloadAll,
+                onCover = true,
+            )
+            Spacer(modifier = Modifier.width(8.dp))
             SaveIconButton(saved = saved, onClick = onToggleSave, onCover = true)
         }
         Row(
@@ -467,16 +621,24 @@ private val chapterPrefix = Regex(
 private fun ChapterCard(
     chapter: Chapter,
     read: Boolean,
+    bookmarked: Boolean,
     downloaded: Boolean,
     downloadProgress: Float?,
+    selected: Boolean,
+    selectionMode: Boolean,
+    position: ReadingPosition?,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
+    onDownload: () -> Unit,
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().alpha(if (read) 0.55f else 1f),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(
+            if (selected) 2.dp else 1.dp,
+            if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        ),
     ) {
         Column {
             Row(
@@ -501,27 +663,73 @@ private fun ChapterCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    Text(
+                        remember(chapter.publishedAt) { ChapterDateFormatter.format(chapter.publishedAt, Instant.now()) },
+                        modifier = Modifier.padding(top = 5.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (LocalAppDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5B467E),
+                        maxLines = 1,
+                    )
+                    if (position != null && position.pageCount > 0) {
+                        Text(
+                            "Page ${position.page + 1} of ${position.pageCount}",
+                            modifier = Modifier.padding(top = 3.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
-                if (downloaded) {
+                if (bookmarked) {
                     Icon(
-                        Icons.Rounded.Download,
-                        contentDescription = "Saved offline",
-                        modifier = Modifier.padding(start = 8.dp).size(17.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Icons.Rounded.Bookmark,
+                        contentDescription = "Bookmarked",
+                        modifier = Modifier.padding(start = 8.dp).size(18.dp),
+                        tint = MaterialTheme.colorScheme.primary,
                     )
                 }
-                Text(
-                    remember(chapter.publishedAt) { ChapterDateFormatter.format(chapter.publishedAt, Instant.now()) },
-                    modifier = Modifier.padding(start = 12.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (LocalAppDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5B467E),
-                    maxLines = 1,
+                DownloadControl(
+                    downloaded = downloaded,
+                    progress = downloadProgress,
+                    onClick = onDownload,
+                    onCover = false,
+                    enabled = !selectionMode,
+                    modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            if (downloadProgress != null) {
-                LinearProgressIndicator(
-                    progress = { downloadProgress },
-                    modifier = Modifier.fillMaxWidth().padding(start = 17.dp, end = 17.dp, bottom = 12.dp),
+        }
+    }
+}
+
+@Composable
+private fun DownloadControl(
+    downloaded: Boolean,
+    progress: Float?,
+    onClick: () -> Unit,
+    onCover: Boolean,
+    enabled: Boolean = true,
+    modifier: Modifier = Modifier,
+) {
+    val contentColor = if (onCover) Color.White else MaterialTheme.colorScheme.primary
+    Surface(
+        modifier = modifier.size(40.dp),
+        shape = CircleShape,
+        color = if (onCover) Color.Black.copy(alpha = 0.48f) else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = contentColor,
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (progress != null) {
+                CircularProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.size(34.dp),
+                    strokeWidth = 3.dp,
+                    color = contentColor,
+                )
+            }
+            IconButton(onClick = onClick, enabled = enabled && progress == null, modifier = Modifier.size(40.dp)) {
+                Icon(
+                    if (downloaded) Icons.Rounded.CheckCircle else Icons.Rounded.Download,
+                    contentDescription = if (downloaded) "Downloaded" else "Download",
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

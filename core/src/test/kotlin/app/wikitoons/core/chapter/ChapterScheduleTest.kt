@@ -26,6 +26,23 @@ class ChapterScheduleTest {
     }
 
     @Test
+    fun `provider future timestamp is confirmed rather than estimated`() {
+        val next = now + Duration.ofDays(2)
+        val future = Chapter(
+            id = "future",
+            title = "Chapter 101",
+            number = 101.toBigDecimal(),
+            publishedAt = next,
+            url = "https://example.test/future",
+        )
+
+        val schedule = ChapterScheduler.infer("Ongoing", listOf(future), now)
+
+        assertEquals(next, schedule.nextReleaseAt)
+        assertEquals(false, schedule.estimated)
+    }
+
+    @Test
     fun `hiatus never produces a countdown`() {
         val schedule = ChapterScheduler.infer("12 Volumes (Hiatus)", listOf(1L, 8L, 15L, 22L).map { chapterAt(it) }, now)
 

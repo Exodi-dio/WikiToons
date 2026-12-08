@@ -14,6 +14,8 @@ interface ProviderGateway {
 
     suspend fun search(title: String, includeAdult: Boolean = false): List<ProviderSeries>
 
+    suspend fun popular(includeAdult: Boolean = false): List<ProviderSeries> = emptyList()
+
     suspend fun chapters(mapping: ProviderMapping): List<Chapter>
 
     suspend fun pages(mapping: ProviderMapping, chapter: Chapter): List<ProviderPage> = emptyList()

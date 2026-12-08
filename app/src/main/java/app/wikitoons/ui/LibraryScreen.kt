@@ -33,14 +33,16 @@ import androidx.compose.ui.unit.dp
 import app.wikitoons.core.model.Series
 
 private enum class LibraryFilter(val label: String, val emptyLabel: String) {
-    READ("Read", "No read titles"),
+    ALL("All", "No saved titles"),
+    READ("Read", "No started titles"),
     UNREAD("Unread", "No unread titles"),
-    ALL("All", "No saved titles");
+    DOWNLOADED("Downloaded", "No downloaded titles");
 
-    fun matches(read: Boolean): Boolean = when (this) {
-        READ -> read
-        UNREAD -> !read
+    fun matches(started: Boolean, downloaded: Boolean): Boolean = when (this) {
         ALL -> true
+        READ -> started
+        UNREAD -> !started
+        DOWNLOADED -> downloaded
     }
 }
 
@@ -57,7 +59,10 @@ internal fun LibraryScreen(
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val filter = LibraryFilter.entries.firstOrNull { it.name == filterName } ?: LibraryFilter.ALL
     val saved = state.library.filter { series ->
-        filter.matches(state.reading.readChapters[series.id]?.isNotEmpty() == true)
+        filter.matches(
+            started = state.reading.startedAt.containsKey(series.id),
+            downloaded = series.id in state.downloadedSeriesIds,
+        )
     }.matchingLibraryQuery(query)
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 

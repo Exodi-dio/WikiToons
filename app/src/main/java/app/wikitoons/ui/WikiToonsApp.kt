@@ -98,7 +98,9 @@ internal fun WikiToonsApp(
                 transitionSpec = {
                     val lightweight = initialState is AppRoute.Title || targetState is AppRoute.Title ||
                         initialState is AppRoute.Reader || targetState is AppRoute.Reader
-                    if (lightweight) {
+                    if (initialState is AppRoute.Main && targetState is AppRoute.Main) {
+                        fadeIn(tween(100)) togetherWith fadeOut(tween(80))
+                    } else if (lightweight) {
                         fadeIn(tween(90)) togetherWith fadeOut(tween(70))
                     } else {
                         val direction = navigationDirection(initialState, targetState)
@@ -131,6 +133,16 @@ internal fun WikiToonsApp(
                         ),
                         isSuggestionSaved = state::isSaved,
                         readChapterKeys = state.reading.readChapters[destination.series.id].orEmpty(),
+                        bookmarkedChapterKeys = state.reading.bookmarks[destination.series.id].orEmpty(),
+                        readingPosition = state.reading.positions[destination.series.id],
+                        chapterPositions = state.reading.history.filter { it.series.id == destination.series.id }
+                            .associate {
+                                it.chapter.readingKey to app.wikitoons.data.ReadingPosition(
+                                    it.chapter.readingKey,
+                                    it.page,
+                                    it.pageCount,
+                                )
+                            },
                         onToggleSave = viewModel::toggleSaved,
                         onOpenSuggestion = viewModel::openSeries,
                         onOpenChapter = { chapters, chapter ->
@@ -139,6 +151,19 @@ internal fun WikiToonsApp(
                         onChapterRead = { chapter, read ->
                             viewModel.setChapterRead(destination.series, chapter, read)
                         },
+                        onChapterBookmark = { chapter, bookmarked ->
+                            viewModel.setChapterBookmark(destination.series, chapter, bookmarked)
+                        },
+                        onChaptersRead = { chapters, read ->
+                            viewModel.setChaptersRead(destination.series, chapters, read)
+                        },
+                        onChaptersBookmark = { chapters, bookmarked ->
+                            viewModel.setChaptersBookmark(destination.series, chapters, bookmarked)
+                        },
+                        onMarkPreviousRead = { chapters, chapter ->
+                            viewModel.markPreviousRead(destination.series, chapters, chapter)
+                        },
+                        onDownloadsChanged = viewModel::refreshDownloadedSeries,
                         onGenreClick = viewModel::openGenre,
                         onEnriched = viewModel::updateSavedCopy,
                         onBack = viewModel::closeSeries,
@@ -259,6 +284,10 @@ private fun MainTabScreen(
                 viewModel.setChapterRead(update.series, update.chapter, !read)
             },
             onRefresh = viewModel::refreshChapterUpdates,
+            onContinue = { entry ->
+                viewModel.openReader(entry.series, listOf(entry.chapter), entry.chapter, entry.page)
+            },
+            onDeleteHistory = viewModel::deleteHistory,
         )
         AppTab.LIBRARY -> LibraryScreen(
             state = state,

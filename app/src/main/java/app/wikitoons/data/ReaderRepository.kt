@@ -32,7 +32,7 @@ internal class ReaderRepository(
     private val httpClient: OkHttpClient,
     private val loaderContext: WikiToonsLoaderContext,
 ) {
-    private val root = File(context.filesDir, "chapters")
+    private val root = File(context.filesDir, "chapters_v2")
     private val pageCache = object : LruCache<String, ByteArray>(32 * 1024 * 1024) {
         override fun sizeOf(key: String, value: ByteArray): Int = value.size
     }
@@ -63,7 +63,7 @@ internal class ReaderRepository(
             pageCache.get(key)?.let { return@withContext it }
             val file = pageFile(series, chapter, index)
             val bytes = if (file.isFile) {
-                file.readBytes()
+                DownloadCodec.decode(file.readBytes())
             } else {
                 val source = loaderContext.parsers.findSource(page.providerId)
                 val request = Request.Builder().url(page.url).apply {
@@ -99,7 +99,7 @@ internal class ReaderRepository(
             if (!target.isFile) {
                 val bytes = pageBytes(series, chapter, page, index)
                 val temporary = File(directory, "$index.tmp")
-                temporary.writeBytes(bytes)
+                temporary.writeBytes(DownloadCodec.encode(bytes))
                 if (!temporary.renameTo(target)) {
                     target.delete()
                     check(temporary.renameTo(target)) { "Could not save page" }
@@ -129,10 +129,10 @@ internal class ReaderRepository(
     }
 
     private fun readOfflinePages(series: Series, chapter: Chapter): List<ReaderPage>? {
-        val file = File(chapterDirectory(series, chapter), "pages.json")
+        val file = File(chapterDirectory(series, chapter), "pages.wtx")
         if (!file.isFile) return null
         return runCatching {
-            val array = JSONArray(file.readText())
+            val array = JSONArray(DownloadCodec.decode(file.readBytes()).decodeToString())
             (0 until array.length()).map { index ->
                 val item = array.getJSONObject(index)
                 ReaderPage(item.getString("url"), item.getString("providerId"))
@@ -147,11 +147,11 @@ internal class ReaderRepository(
         pages.forEach { page ->
             array.put(JSONObject().put("url", page.url).put("providerId", page.providerId))
         }
-        File(directory, "pages.json").writeText(array.toString())
+        File(directory, "pages.wtx").writeBytes(DownloadCodec.encode(array.toString().encodeToByteArray()))
     }
 
     private fun pageFile(series: Series, chapter: Chapter, index: Int) =
-        File(chapterDirectory(series, chapter), "$index.page")
+        File(chapterDirectory(series, chapter), "$index.wtp")
 
     private fun chapterDirectory(series: Series, chapter: Chapter) =
         File(root, "${series.id.hash()}/${chapter.readingKey.hash()}")

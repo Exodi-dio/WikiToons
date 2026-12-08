@@ -270,6 +270,14 @@ internal fun SettingsSectionScreen(
                             checked = state.readerSettings.invertTaps,
                             onCheckedChange = { value -> onReaderSettingsChange { it.copy(invertTaps = value) } },
                         )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Left-handed page scrubber",
+                            subtitle = "Place the reader scrubber on the left",
+                            icon = Icons.Rounded.MenuBook,
+                            checked = state.readerSettings.leftHandedScrubber,
+                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(leftHandedScrubber = value) } },
+                        )
                     }
                 }
                 item { SettingsCaption("Performance") }

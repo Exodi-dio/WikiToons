@@ -10,6 +10,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -92,7 +94,7 @@ internal fun ReaderScreen(
     var error by remember(chapter.readingKey) { mutableStateOf<String?>(null) }
     var attempt by remember(chapter.readingKey) { mutableIntStateOf(0) }
     var currentPage by rememberSaveable(request.initialChapter.readingKey) {
-        mutableIntStateOf(if (position?.chapterKey == chapter.readingKey) position.page else 0)
+        mutableIntStateOf(if (position?.chapterKey == chapter.readingKey) position.page else request.initialPage)
     }
     var controlsVisible by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
@@ -195,7 +197,7 @@ internal fun ReaderScreen(
             error != null -> Box(modifier = Modifier.align(Alignment.Center).padding(24.dp)) {
                 ErrorCard(error.orEmpty(), onRetry = { attempt++ })
             }
-            pages.isNotEmpty() && settings.mode == ReadingMode.WEBTOON -> {
+            pages.isNotEmpty() && settings.mode.isContinuous -> {
                 val listState = rememberLazyListState()
                 LaunchedEffect(chapter.readingKey, pages) {
                     if (currentPage in pages.indices) listState.scrollToItem(currentPage)
@@ -208,7 +210,15 @@ internal fun ReaderScreen(
                         listState.animateScrollToItem(currentPage)
                     }
                 }
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = if (settings.mode.isContinuous_GAPS) {
+                        Arrangement.spacedBy(12.dp)
+                    } else {
+                        Arrangement.Top
+                    },
+                ) {
                     items(pages.size, key = { pages[it].url }) { index ->
                         ReaderPageImage(
                             app = app,
@@ -218,6 +228,37 @@ internal fun ReaderScreen(
                             index = index,
                             settings = settings,
                             contentColor = contentColor,
+                            showLoading = index == currentPage,
+                            onTap = { fraction ->
+                                when {
+                                    fraction > 0.35f && fraction < 0.65f -> controlsVisible = !controlsVisible
+                                    fraction <= 0.35f -> turnPage(if (settings.invertTaps) 1 else -1)
+                                    else -> turnPage(if (settings.invertTaps) -1 else 1)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+            pages.isNotEmpty() && settings.mode == ReadingMode.PAGED_VERTICAL -> {
+                key(chapter.readingKey) {
+                    val pagerState = rememberPagerState(initialPage = currentPage) { pages.size }
+                    LaunchedEffect(pagerState.currentPage) { currentPage = pagerState.currentPage }
+                    LaunchedEffect(currentPage) {
+                        if (pagerState.currentPage != currentPage) {
+                            if (settings.transitions) pagerState.animateScrollToPage(currentPage) else pagerState.scrollToPage(currentPage)
+                        }
+                    }
+                    VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
+                        ReaderPageImage(
+                            app = app,
+                            request = request,
+                            chapter = chapter,
+                            page = pages[index],
+                            index = index,
+                            settings = settings,
+                            contentColor = contentColor,
+                            showLoading = index == currentPage,
                             onTap = { fraction ->
                                 when {
                                     fraction > 0.35f && fraction < 0.65f -> controlsVisible = !controlsVisible
@@ -252,6 +293,7 @@ internal fun ReaderScreen(
                             index = index,
                             settings = settings,
                             contentColor = contentColor,
+                            showLoading = index == currentPage,
                             onTap = { fraction ->
                                 when {
                                     fraction > 0.35f && fraction < 0.65f -> controlsVisible = !controlsVisible
@@ -296,6 +338,17 @@ internal fun ReaderScreen(
                 background = background,
                 onPrevious = { if (chapterIndex > 0) openChapter(request.chapters[chapterIndex - 1]) },
                 onNext = { if (chapterIndex < request.chapters.lastIndex) openChapter(request.chapters[chapterIndex + 1]) },
+            )
+        if (pages.size > 1 && (controlsVisible || settings.showPageNumber)) {
+            ReaderScrubber(
+                page = currentPage,
+                pageCount = pages.size,
+                onPage = { currentPage = it.coerceIn(pages.indices) },
+                contentColor = contentColor,
+                background = background,
+                modifier = Modifier.align(
+                    if (settings.leftHandedScrubber) Alignment.CenterStart else Alignment.CenterEnd,
+                ).padding(horizontal = 8.dp),
             )
         }
     }
@@ -352,6 +405,7 @@ private fun ReaderPageImage(
     index: Int,
     settings: ReaderSettings,
     contentColor: Color,
+    showLoading: Boolean,
     onTap: (Float) -> Unit,
 ) {
     var bytes by remember(page.url) { mutableStateOf<ByteArray?>(null) }
@@ -366,7 +420,7 @@ private fun ReaderPageImage(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (settings.mode == ReadingMode.WEBTOON) Modifier.wrapContentHeight() else Modifier.fillMaxSize())
+            .then(if (settings.mode.isContinuous) Modifier.wrapContentHeight() else Modifier.fillMaxSize())
             .defaultMinSize(minHeight = 160.dp)
             .pointerInput(settings.doubleTapZoom, settings.mode) {
                 detectTapGestures(
@@ -381,15 +435,20 @@ private fun ReaderPageImage(
                 model = bytes,
                 contentDescription = "Page ${index + 1}",
                 modifier = Modifier
-                    .then(if (settings.mode == ReadingMode.WEBTOON) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
+                    .then(if (settings.mode.isContinuous) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
                     .graphicsLayer {
                         scaleX = zoom
                         scaleY = zoom
                     },
-                contentScale = if (settings.fit == ReaderFit.FILL_SCREEN) ContentScale.Crop else ContentScale.Fit,
+                contentScale = when {
+                    settings.fit == ReaderFit.FILL_SCREEN -> ContentScale.Crop
+                    settings.mode.isContinuous -> ContentScale.FillWidth
+                    else -> ContentScale.Fit
+                },
             )
             failed -> Text("Page unavailable", color = contentColor, style = MaterialTheme.typography.bodyMedium)
-            else -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = contentColor, strokeWidth = 2.dp)
+            showLoading -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = contentColor, strokeWidth = 2.dp)
+            else -> Unit
         }
     }
 }
@@ -451,5 +510,8 @@ private fun ReaderBottomBar(
         }
     }
 }
+
+private val ReadingMode.isContinuous: Boolean
+    get() = this == ReadingMode.WEBTOON || this == ReadingMode.WEBTOON_GAPS
 
 internal fun Chapter.displayLabel(): String = number?.stripTrailingZeros()?.toPlainString()?.let { "Chapter $it" } ?: title

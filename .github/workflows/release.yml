@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.9
+        default: v0.1.0-alpha.10
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 9
+        default: WikiToons 0.1.0 Alpha 10
 
 permissions:
   contents: write
@@ -45,11 +45,13 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Performance hotfix for title and reader navigation.
+            Availability-first catalog, complete downloads, and reader expansion.
 
-            Alpha 9 reuses the saved-title index across state updates, removes redundant suggestion matching, decodes covers at UI-appropriate sizes, and replaces heavy title/reader slide and HD-blur rendering with short fades. Title and chapter taps update the route immediately; metadata, chapters, and pages load inside their destination screens.
+            Replaces broad source fallback with Asura, Flame, WEBTOON, Weeb Central, and MangaFire for Manhwa/Manhua; MangaFire for Manga; and Toonily, Manhwa18.cc, and AllPornComic for Adult. Provider-driven mainstream discovery verifies English chapters before any title can appear, then enriches verified titles with metadata.
 
-            Includes Alpha 8: continuous vertical and LTR/RTL reading, offline chapter downloads, resume positions, real Read/Unread history, long-press chapter actions, a recent-chapter Updates feed, System/Light/Dark appearance settings, reader settings, persistent search history and mainstream recommendations, blurred floating dialogs, determinate update progress, and nine additional English manhua/manhwa sources.
+            Adds Download all, per-chapter circular progress, encrypted/compressed app-private chapter packages, Start/Continue, per-page chapter progress, bookmarks, previous-chapter Read actions, multi-select bulk actions, and Downloaded Library filtering. Updates gains reading history with exact-page resume and multi-delete, plus an app-update download bar.
+
+            Adds Komikku-inspired long-strip, long-strip-with-gaps, LTR/RTL, and paged-vertical modes, full-width vertical pages, a draggable page scrubber, and one loading indicator for the active page. Confirmed provider future timestamps are distinguished from estimated schedules. Navigation and persistence work are moved off the UI thread where possible.
 
             Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
           files: WikiToons-${{ inputs.tag }}-release.apk
