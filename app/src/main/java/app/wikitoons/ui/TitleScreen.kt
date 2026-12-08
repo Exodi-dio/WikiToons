@@ -420,19 +420,7 @@ internal fun TitleScreen(
                         downloadedKeys = downloadedKeys - chapter.readingKey
                         onDownloadsChanged()
                     } else {
-                        scope.launch {
-                            downloadProgress = downloadProgress + (chapter.readingKey to 0f)
-                            runCatching {
-                                app.reader.downloadChapter(series, chapter) { progress ->
-                                    downloadProgress = downloadProgress + (chapter.readingKey to progress)
-                                }
-                            }.onSuccess {
-                                downloadedKeys = downloadedKeys + chapter.readingKey
-                            }.onFailure {
-                                error = "Could not save this chapter"
-                            }
-                            downloadProgress = downloadProgress - chapter.readingKey
-                        }
+                        enqueueDownloads(listOf(chapter))
                     }
                 },
                 modifier = Modifier.padding(top = 8.dp),

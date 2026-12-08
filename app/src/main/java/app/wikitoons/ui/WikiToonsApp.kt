@@ -198,6 +198,7 @@ internal fun WikiToonsApp(
                     )
                     is AppRoute.Main -> MainTabScreen(
                         tab = destination.tab,
+                        app = app,
                         state = state,
                         viewModel = viewModel,
                         downloadTasks = downloadTasks,
@@ -257,6 +258,7 @@ internal fun WikiToonsApp(
 
 @Composable
 private fun MainTabScreen(
+    app: WikiToonsApplication,
     tab: AppTab,
     state: AppUiState,
     viewModel: WikiToonsViewModel,
