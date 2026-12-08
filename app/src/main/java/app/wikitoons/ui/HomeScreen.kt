@@ -21,7 +21,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.LocalFire
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -100,7 +100,7 @@ internal fun HomeScreen(
             item {
                 SectionHeader(
                     rail.title,
-                    icon = if (rail.title == "Trending") Icons.Rounded.LocalFire else null,
+                    icon = if (rail.title == "Trending") Icons.Rounded.LocalFireDepartment else null,
                 )
             }
             item {

@@ -22,7 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LocalFire
+import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.NorthWest
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -148,11 +148,11 @@ internal fun SearchScreen(
                 }
             }
             if (recommendations.isNotEmpty()) {
-                item { SectionHeader("Trending searches", icon = Icons.Rounded.LocalFire) }
+                item { SectionHeader("Trending searches", icon = Icons.Rounded.LocalFireDepartment) }
                 items(recommendations, key = { "recommended-${it.id}" }) { series ->
                     SearchSuggestionRow(
                         query = series.title,
-                        icon = Icons.Rounded.LocalFire,
+                        icon = Icons.Rounded.LocalFireDepartment,
                         onClick = { onSelectQuery(series.title) },
                         trailing = {
                             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {

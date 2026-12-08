@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LocalIndication
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -85,7 +84,6 @@ internal fun DialogActionButton(
         contentColor = if (emphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         onClick = onClick,
         interactionSource = interactionSource,
-        indication = LocalIndication.current,
     ) {
         androidx.compose.foundation.layout.Row(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 13.dp),

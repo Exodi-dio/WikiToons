@@ -80,6 +80,8 @@ class KotatsuProviderGateway(
                     url = chapter.url,
                 )
             }
+    }
+
     override suspend fun pages(mapping: ProviderMapping, chapter: Chapter): List<ProviderPage> = withContext(Dispatchers.IO) {
         val activeParser = parser
         require(mapping.providerId == providerId)
