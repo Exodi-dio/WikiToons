@@ -1,14 +1,17 @@
 package app.wikitoons.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Menu
@@ -24,6 +27,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import app.wikitoons.core.model.Series
 
@@ -32,15 +37,12 @@ private enum class LibraryFilter(val label: String, val emptyLabel: String) {
     UNREAD("Unread", "No unread titles"),
     ALL("All", "No saved titles");
 
-    fun matches(series: Series): Boolean = when (this) {
-        READ -> series.isRead
-        UNREAD -> !series.isRead
+    fun matches(read: Boolean): Boolean = when (this) {
+        READ -> read
+        UNREAD -> !read
         ALL -> true
     }
 }
-
-private val Series.isRead: Boolean
-    get() = status?.contains("complete", ignoreCase = true) == true
 
 @Composable
 internal fun LibraryScreen(
@@ -54,7 +56,9 @@ internal fun LibraryScreen(
     var query by rememberSaveable { mutableStateOf("") }
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     val filter = LibraryFilter.entries.firstOrNull { it.name == filterName } ?: LibraryFilter.ALL
-    val saved = state.library.filter(filter::matches).matchingLibraryQuery(query)
+    val saved = state.library.filter { series ->
+        filter.matches(state.reading.readChapters[series.id]?.isNotEmpty() == true)
+    }.matchingLibraryQuery(query)
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
 
     LazyColumn(
@@ -72,16 +76,30 @@ internal fun LibraryScreen(
                     DropdownMenu(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
+                        modifier = Modifier.width(216.dp),
+                        offset = DpOffset(0.dp, 8.dp),
+                        shape = RoundedCornerShape(18.dp),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        shadowElevation = 14.dp,
                     ) {
                         (2..5).forEach { columns ->
+                            val selected = state.libraryColumns == columns
                             DropdownMenuItem(
-                                text = { Text("$columns per row") },
-                                leadingIcon = {
-                                    if (state.libraryColumns == columns) {
-                                        Icon(Icons.Rounded.Check, contentDescription = null)
-                                    }
+                                text = {
+                                    Text(
+                                        "$columns per row",
+                                        style = MaterialTheme.typography.titleMedium,
+                                    )
                                 },
+                                leadingIcon = {
+                                    Icon(
+                                        Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                    )
+                                },
+                                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
                                 onClick = {
                                     onColumnsChange(columns)
                                     menuExpanded = false

@@ -1,6 +1,5 @@
 package app.wikitoons.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -90,7 +89,7 @@ internal fun ScheduleCard(schedule: ChapterSchedule, modifier: Modifier = Modifi
                     NEXT_DATE_FORMAT.format(next.atZone(ZoneId.systemDefault())),
                     modifier = Modifier.padding(top = 12.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = SchedulePalette.Lavender.content(isSystemInDarkTheme()),
+                    color = SchedulePalette.Lavender.content(LocalAppDarkTheme.current),
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -130,7 +129,7 @@ private fun CountdownUnit(
     palette: SchedulePalette,
     modifier: Modifier = Modifier,
 ) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalAppDarkTheme.current
     Surface(shape = RoundedCornerShape(14.dp), color = palette.container(dark), modifier = modifier) {
         Column(
             modifier = Modifier.padding(vertical = 10.dp),
@@ -156,13 +155,13 @@ private fun CountdownUnit(
 private fun ScheduleBadge(label: String) {
     Surface(
         shape = CircleShape,
-        color = SchedulePalette.Amber.container(isSystemInDarkTheme()),
+        color = SchedulePalette.Amber.container(LocalAppDarkTheme.current),
     ) {
         Text(
             label,
             modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
             style = MaterialTheme.typography.labelMedium,
-            color = SchedulePalette.Amber.content(isSystemInDarkTheme()),
+            color = SchedulePalette.Amber.content(LocalAppDarkTheme.current),
         )
     }
 }

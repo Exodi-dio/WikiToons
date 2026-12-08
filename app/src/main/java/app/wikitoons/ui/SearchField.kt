@@ -17,6 +17,7 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -28,12 +29,14 @@ internal fun SearchField(
     placeholder: String,
     modifier: Modifier = Modifier,
     loading: Boolean = false,
+    onFocusChanged: (Boolean) -> Unit = {},
+    onSearch: () -> Unit = {},
 ) {
     val focusManager = LocalFocusManager.current
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().onFocusChanged { onFocusChanged(it.isFocused) },
         placeholder = {
             Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant)
         },
@@ -62,6 +65,9 @@ internal fun SearchField(
             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
         ),
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
+        keyboardActions = KeyboardActions(onSearch = {
+            focusManager.clearFocus()
+            onSearch()
+        }),
     )
 }

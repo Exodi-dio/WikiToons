@@ -12,7 +12,12 @@ class ChapterCoordinator {
         series: Series? = null,
     ): ChapterSelection? {
         val usable = providers.filter { it.healthy && it.chapters.isNotEmpty() }
-            .map { it.copy(chapters = ChapterNormalizer.normalize(it.chapters)) }
+            .map { provider ->
+                provider.copy(
+                    chapters = ChapterNormalizer.normalize(provider.chapters)
+                        .map { chapter -> chapter.copy(providerId = provider.providerId) },
+                )
+            }
             .filter { it.chapters.isNotEmpty() }
         if (usable.isEmpty()) return null
 

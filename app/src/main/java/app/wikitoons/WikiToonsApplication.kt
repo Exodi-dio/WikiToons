@@ -10,8 +10,11 @@ import app.wikitoons.core.metadata.MangaUpdatesClient
 import app.wikitoons.core.provider.ProviderGateway
 import app.wikitoons.core.resolve.SeriesResolver
 import app.wikitoons.data.AvailabilityStore
+import app.wikitoons.data.ChapterUpdatesStore
 import app.wikitoons.data.JsonCatalogCache
 import app.wikitoons.data.LibraryStore
+import app.wikitoons.data.ReaderRepository
+import app.wikitoons.data.ReadingStore
 import app.wikitoons.data.UpdateRepository
 import app.wikitoons.provider.AppCookieJar
 import app.wikitoons.provider.KotatsuProviders
@@ -40,6 +43,12 @@ class WikiToonsApplication : Application() {
         private set
     lateinit var updates: UpdateRepository
         private set
+    internal lateinit var reading: ReadingStore
+        private set
+    internal lateinit var reader: ReaderRepository
+        private set
+    internal lateinit var chapterUpdates: ChapterUpdatesStore
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -57,6 +66,9 @@ class WikiToonsApplication : Application() {
         availability = AvailabilityStore(this)
         library = LibraryStore(this)
         resolver = SeriesResolver(gateways, cache = cache)
+        reading = ReadingStore(this)
+        chapterUpdates = ChapterUpdatesStore(this)
+        reader = ReaderRepository(this, gateways, resolver, httpClient, loaderContext)
         editions = EditionCoordinator(gateways, resolver, cache = cache)
         catalog = CatalogEngine(
             MangaDexClient(httpClient),

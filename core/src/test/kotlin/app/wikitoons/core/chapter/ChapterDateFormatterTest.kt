@@ -10,14 +10,10 @@ class ChapterDateFormatterTest {
     private val now = Instant.parse("2026-12-07T12:00:00Z")
 
     @Test
-    fun `recent releases are displayed in weeks`() {
-        assertEquals("This week", formatDays(4))
-        assertEquals("1 week ago", formatDays(12))
-        assertEquals("4 weeks ago", formatDays(29))
-    }
-
-    @Test
-    fun `older releases use day month year`() {
+    fun `all chapter dates use day month year`() {
+        assertEquals("03/12/26", formatDays(4))
+        assertEquals("25/11/26", formatDays(12))
+        assertEquals("08/11/26", formatDays(29))
         assertEquals("07/11/26", formatDays(30))
         assertEquals("07/12/25", formatDays(365))
     }

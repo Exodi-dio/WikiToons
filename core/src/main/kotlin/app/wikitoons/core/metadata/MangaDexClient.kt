@@ -56,8 +56,8 @@ class MangaDexClient(
     override suspend fun popular(includeAdult: Boolean): List<Series> = coroutineScope {
         val webtoonLanguages = listOf("ko", "zh", "zh-hk")
         val mangaLanguages = listOf("ja")
-        val popular = async { discovery(40, "followedCount", includeAdult, webtoonLanguages) }
-        val recent = async { safeDiscovery(60, "latestUploadedChapter", includeAdult, webtoonLanguages) }
+        val popular = async { discovery(80, "followedCount", includeAdult, webtoonLanguages) }
+        val recent = async { safeDiscovery(30, "latestUploadedChapter", includeAdult, webtoonLanguages) }
         val mangaPopular = async { safeDiscovery(30, "followedCount", includeAdult, mangaLanguages) }
         val mangaRecent = async { safeDiscovery(30, "latestUploadedChapter", includeAdult, mangaLanguages) }
         val rated = withStatistics(popular.await() + mangaPopular.await())

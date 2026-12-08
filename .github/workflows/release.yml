@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.7
+        default: v0.1.0-alpha.8
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 7
+        default: WikiToons 0.1.0 Alpha 8
 
 permissions:
   contents: write
@@ -45,11 +45,11 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Startup hotfix and navigation, library, metadata, and source-quality prerelease.
+            Reader, Updates, appearance, and performance prerelease.
 
-            Alpha 7 replaces the default launcher-icon preview with an immediate branded system splash, removes the artificial splash delay, and moves canonical Library cleanup off the main thread to prevent startup freezes. Home and update checks never hold the splash open.
+            Restores the original uncropped splash and removes heavy title-opening work. Adds continuous vertical and LTR/RTL paged reading, offline chapter downloads, resume positions, actual Read/Unread history, long-press chapter actions, and reader display/control settings. Library filters now use reading activity rather than publication status.
 
-            Includes Alpha 6: bidirectional navigation, a white light-mode dock, synchronized saved badges, canonical title matching, automatic duplicate Library cleanup, Read/Unread/All filters, reorganized Settings and About pages, metadata-aware schedules with clearly labeled estimates, chapter release dates, English chapter filtering, chapter deduplication, and specialized source routing.
+            Adds a spaced five-destination dock with a recent-chapter Updates feed, System/Light/Dark appearance settings, persistent search history and mainstream recommendations, Popular/Trending iconography, blurred floating dialogs, press animations, and determinate in-app update progress. Chapter dates use dd/MM/yy.
 
-            Alpha 7 uses the same signing identity as Alpha 5 and Alpha 6 and supports direct in-app upgrades. Requires Android 8 or newer. Chapter reading is not included yet.
+            Adds nine verified English manhua/manhwa sources with prioritized batch resolution to improve coverage without slowing title opening. Home emphasizes mainstream titles. Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
           files: WikiToons-${{ inputs.tag }}-release.apk

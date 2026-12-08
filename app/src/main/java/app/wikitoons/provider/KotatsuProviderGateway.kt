@@ -2,12 +2,14 @@ package app.wikitoons.provider
 
 import app.wikitoons.core.model.Chapter
 import app.wikitoons.core.model.ProviderMapping
+import app.wikitoons.core.model.ProviderPage
 import app.wikitoons.core.model.ProviderSeries
 import app.wikitoons.core.model.SeriesKind
 import app.wikitoons.core.provider.ProviderGateway
 import org.koitharu.kotatsu.parsers.MangaParser
 import org.koitharu.kotatsu.parsers.model.ContentType
 import org.koitharu.kotatsu.parsers.model.Manga
+import org.koitharu.kotatsu.parsers.model.MangaChapter
 import org.koitharu.kotatsu.parsers.model.MangaListFilter
 import org.koitharu.kotatsu.parsers.model.RATING_UNKNOWN
 import org.koitharu.kotatsu.parsers.model.SortOrder
@@ -78,6 +80,21 @@ class KotatsuProviderGateway(
                     url = chapter.url,
                 )
             }
+    override suspend fun pages(mapping: ProviderMapping, chapter: Chapter): List<ProviderPage> = withContext(Dispatchers.IO) {
+        val activeParser = parser
+        require(mapping.providerId == providerId)
+        val stub = MangaChapter(
+            id = chapter.id.toLong(),
+            title = chapter.title,
+            number = chapter.number?.toFloat() ?: 0f,
+            volume = chapter.volume ?: 0,
+            url = chapter.url,
+            scanlator = null,
+            uploadDate = chapter.publishedAt?.toEpochMilli() ?: 0L,
+            branch = null,
+            source = activeParser.source,
+        )
+        activeParser.getPages(stub).map { page -> ProviderPage(activeParser.getPageUrl(page)) }
     }
 }
 

@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.LocalFire
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,7 +53,11 @@ internal fun HomeScreen(
     onRetry: () -> Unit,
 ) {
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
-    val popular = remember(state.home) { state.home.filter { it.kind == SeriesKind.MANHWA }.take(5) }
+    val popular = remember(state.home) {
+        state.home.filterNot { it.kind == SeriesKind.MANGA }
+            .sortedWith(compareByDescending<Series> { it.popularity ?: 0L }.thenByDescending { it.score?.tenPoint ?: 0f })
+            .take(5)
+    }
     val generalFeed = remember(state.home) { state.home.filterNot { it.kind == SeriesKind.MANGA } }
     val rails = remember(state.home, state.library) { homeRails(state.home, state.library) }
 
@@ -71,7 +78,7 @@ internal fun HomeScreen(
             item { LoadingState("") }
         }
         if (popular.isNotEmpty()) {
-            item { SectionHeader("Popular") }
+            item { SectionHeader("Popular", icon = Icons.Rounded.Favorite) }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(popular.size, key = { "featured-${popular[it].id}" }) { index ->
@@ -90,7 +97,12 @@ internal fun HomeScreen(
         }
 
         rails.forEach { rail ->
-            item { SectionHeader(rail.title) }
+            item {
+                SectionHeader(
+                    rail.title,
+                    icon = if (rail.title == "Trending") Icons.Rounded.LocalFire else null,
+                )
+            }
             item {
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(rail.items.size, key = { "${rail.title}-${rail.items[it].id}" }) { index ->
@@ -130,6 +142,11 @@ internal fun HomeScreen(
 
 private fun homeRails(feed: List<Series>, library: List<Series>): List<HomeRail> = buildList {
     val general = feed.filterNot { it.kind == SeriesKind.MANGA }
+    val trending = general.sortedWith(
+        compareByDescending<Series> { it.popularity ?: 0L }.thenByDescending { it.score?.tenPoint ?: 0f },
+    ).take(12)
+    if (trending.isNotEmpty()) add(HomeRail("Trending", trending, ranked = true))
+
     val recent = general.drop(40).take(12).ifEmpty { general.drop(5).take(12) }
     if (recent.isNotEmpty()) add(HomeRail("New", recent))
 

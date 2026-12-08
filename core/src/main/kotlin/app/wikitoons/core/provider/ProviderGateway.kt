@@ -2,6 +2,7 @@ package app.wikitoons.core.provider
 
 import app.wikitoons.core.model.Chapter
 import app.wikitoons.core.model.ProviderMapping
+import app.wikitoons.core.model.ProviderPage
 import app.wikitoons.core.model.ProviderSeries
 
 interface DiscoveryProvider {
@@ -14,4 +15,6 @@ interface ProviderGateway {
     suspend fun search(title: String, includeAdult: Boolean = false): List<ProviderSeries>
 
     suspend fun chapters(mapping: ProviderMapping): List<Chapter>
+
+    suspend fun pages(mapping: ProviderMapping, chapter: Chapter): List<ProviderPage> = emptyList()
 }

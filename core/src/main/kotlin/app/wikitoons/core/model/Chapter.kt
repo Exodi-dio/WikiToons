@@ -10,6 +10,14 @@ data class Chapter(
     val volume: Int? = null,
     val publishedAt: Instant? = null,
     val url: String,
+    val providerId: String? = null,
+) {
+    val readingKey: String
+        get() = number?.stripTrailingZeros()?.toPlainString() ?: "id:$id"
+}
+
+data class ProviderPage(
+    val url: String,
 )
 
 data class ProviderChapters(

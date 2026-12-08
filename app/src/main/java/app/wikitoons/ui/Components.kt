@@ -2,10 +2,13 @@ package app.wikitoons.ui
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,10 +40,13 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
@@ -66,7 +72,7 @@ internal fun BrandHeader(
     ) {
         Image(
             painter = painterResource(
-                if (isSystemInDarkTheme()) R.drawable.brand_lockup_white else R.drawable.brand_lockup_black,
+                if (LocalAppDarkTheme.current) R.drawable.brand_lockup_white else R.drawable.brand_lockup_black,
             ),
             contentDescription = "WikiToons",
             modifier = Modifier.width(138.dp).height(38.dp),
@@ -152,11 +158,21 @@ internal fun SectionHeader(
     modifier: Modifier = Modifier,
     trailing: String? = null,
     onClick: (() -> Unit)? = null,
+    icon: ImageVector? = null,
 ) {
     Row(
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (icon != null) {
+            Icon(
+                icon,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp),
+                tint = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(modifier = Modifier.width(9.dp))
+        }
         Text(
             title,
             modifier = Modifier.weight(1f),
@@ -186,7 +202,7 @@ internal fun FilterPill(
     onClick: () -> Unit,
 ) {
     Surface(
-        modifier = modifier.clip(CircleShape).clickable(onClick = onClick),
+        modifier = modifier.clip(CircleShape).animateContentSize().clickable(onClick = onClick),
         shape = CircleShape,
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -227,6 +243,9 @@ internal fun SaveIconButton(
     modifier: Modifier = Modifier,
     onCover: Boolean = false,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val pressed by interactionSource.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.90f else 1f, label = "save press")
     val container by animateColorAsState(
         targetValue = when {
             saved -> MaterialTheme.colorScheme.primary
@@ -240,8 +259,16 @@ internal fun SaveIconButton(
         onCover -> Color.White
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Surface(modifier = modifier.size(40.dp), shape = CircleShape, color = container, contentColor = content) {
-        IconButton(onClick = onClick, modifier = Modifier.size(40.dp)) {
+    Surface(
+        modifier = modifier.size(40.dp).graphicsLayer {
+            scaleX = scale
+            scaleY = scale
+        },
+        shape = CircleShape,
+        color = container,
+        contentColor = content,
+    ) {
+        IconButton(onClick = onClick, modifier = Modifier.size(40.dp), interactionSource = interactionSource) {
             Crossfade(targetState = saved, label = "save icon") { isSaved ->
                 Icon(
                     if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
@@ -434,7 +461,7 @@ internal fun EmptyState(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Image(
-            painter = painterResource(if (isSystemInDarkTheme()) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black),
+            painter = painterResource(if (LocalAppDarkTheme.current) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black),
             contentDescription = null,
             modifier = Modifier.width(72.dp).height(72.dp),
             contentScale = ContentScale.Fit,

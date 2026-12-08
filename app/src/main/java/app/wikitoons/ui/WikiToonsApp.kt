@@ -13,7 +13,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -36,14 +35,13 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.rounded.Bookmark
 import androidx.compose.material.icons.rounded.BookmarkBorder
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +56,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikitoons.WikiToonsApplication
 import app.wikitoons.core.model.ContentRating
@@ -69,6 +68,7 @@ private sealed interface AppRoute {
     data class Discover(val category: String) : AppRoute
     data class SettingsPage(val section: SettingsSection) : AppRoute
     data class Title(val series: Series) : AppRoute
+    data class Reader(val request: ReaderRequest) : AppRoute
 }
 
 @Composable
@@ -82,7 +82,9 @@ internal fun WikiToonsApp(
     val selectedSeries = state.selectedSeries
     val selectedCategory = state.selectedCategory
     val selectedSettingsSection = state.selectedSettingsSection
+    val readerRequest = state.readerRequest
     val route: AppRoute = when {
+        readerRequest != null -> AppRoute.Reader(readerRequest)
         selectedSeries != null -> AppRoute.Title(selectedSeries)
         selectedCategory != null -> AppRoute.Discover(selectedCategory)
         selectedSettingsSection != null -> AppRoute.SettingsPage(selectedSettingsSection)
@@ -102,6 +104,17 @@ internal fun WikiToonsApp(
             ) { destination ->
                 routeStateHolder.SaveableStateProvider(destination.stateKey) {
                     when (destination) {
+                    is AppRoute.Reader -> ReaderScreen(
+                        app = app,
+                        request = destination.request,
+                        settings = state.readerSettings,
+                        position = state.reading.positions[destination.request.series.id],
+                        onPosition = { chapter, page, count ->
+                            viewModel.saveReadingPosition(destination.request.series, chapter, page, count)
+                        },
+                        onSettingsChange = viewModel::updateReaderSettings,
+                        onBack = viewModel::closeReader,
+                    )
                     is AppRoute.Title -> TitleScreen(
                         app = app,
                         original = destination.series,
@@ -111,8 +124,15 @@ internal fun WikiToonsApp(
                             destination.series,
                         ),
                         isSuggestionSaved = state::isSaved,
+                        readChapterKeys = state.reading.readChapters[destination.series.id].orEmpty(),
                         onToggleSave = viewModel::toggleSaved,
                         onOpenSuggestion = viewModel::openSeries,
+                        onOpenChapter = { chapters, chapter ->
+                            viewModel.openReader(destination.series, chapters, chapter)
+                        },
+                        onChapterRead = { chapter, read ->
+                            viewModel.setChapterRead(destination.series, chapter, read)
+                        },
                         onGenreClick = viewModel::openGenre,
                         onEnriched = viewModel::updateSavedCopy,
                         onBack = viewModel::closeSeries,
@@ -136,6 +156,8 @@ internal fun WikiToonsApp(
                         state = state,
                         onAdultVisibilityChange = viewModel::setAdultCategoryVisible,
                         onColumnsChange = viewModel::setLibraryColumns,
+                        onThemeModeChange = viewModel::setThemeMode,
+                        onReaderSettingsChange = viewModel::updateReaderSettings,
                         onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
                         onOpenSection = viewModel::openSettingsSection,
                         onBack = viewModel::closeSettingsSection,
@@ -175,17 +197,26 @@ internal fun WikiToonsApp(
 
     if (showExitConfirmation) {
         val activity = LocalContext.current as? Activity
-        AlertDialog(
-            onDismissRequest = { showExitConfirmation = false },
-            title = { Text("Exit WikiToons?") },
-            text = { Text("Your library will be here when you return.") },
-            confirmButton = {
-                TextButton(onClick = { activity?.finish() }) { Text("Exit") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showExitConfirmation = false }) { Text("Stay") }
-            },
-        )
+        AppFloatingDialog(onDismiss = { showExitConfirmation = false }) {
+            Text("Exit WikiToons?", style = MaterialTheme.typography.titleLarge)
+            Text(
+                "Your library will be here when you return.",
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            DialogActionButton(
+                title = "Stay",
+                emphasized = true,
+                onClick = { showExitConfirmation = false },
+                modifier = Modifier.padding(top = 16.dp),
+            )
+            DialogActionButton(
+                title = "Exit",
+                onClick = { activity?.finish() },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+        }
     }
 }
 
@@ -209,7 +240,19 @@ private fun MainTabScreen(
             onOpen = viewModel::openSeries,
             onToggleSave = viewModel::toggleSaved,
             onSelectCategory = viewModel::selectCategory,
+            onSubmitSearch = viewModel::submitSearch,
+            onSelectQuery = viewModel::selectSearchQuery,
+            onRemoveHistory = viewModel::removeSearchHistory,
             onRetryHome = viewModel::refreshHome,
+        )
+        AppTab.UPDATES -> UpdatesScreen(
+            state = state,
+            onOpen = viewModel::openSeries,
+            onToggleRead = { update ->
+                val read = update.chapter.readingKey in state.reading.readChapters[update.series.id].orEmpty()
+                viewModel.setChapterRead(update.series, update.chapter, !read)
+            },
+            onRefresh = viewModel::refreshChapterUpdates,
         )
         AppTab.LIBRARY -> LibraryScreen(
             state = state,
@@ -235,52 +278,61 @@ private fun UpdateDialogs(
     val update = state.availableUpdate
     val progress = state.updateDownloadProgress
     if (update != null) {
-        AlertDialog(
-            onDismissRequest = { if (progress == null) onDismiss() },
-            title = { Text("Update available") },
-            text = {
-                Column(modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
-                    Text(update.title, style = MaterialTheme.typography.titleMedium)
+        AppFloatingDialog(onDismiss = { if (progress == null) onDismiss() }) {
+            Column(modifier = Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState())) {
+                Text("Update available", style = MaterialTheme.typography.titleLarge)
+                Text(update.title, modifier = Modifier.padding(top = 12.dp), style = MaterialTheme.typography.titleMedium)
+                Text(
+                    update.notes,
+                    modifier = Modifier.padding(top = 8.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                state.updateMessage?.let {
                     Text(
-                        update.notes,
-                        modifier = Modifier.padding(top = 8.dp),
-                        style = MaterialTheme.typography.bodyMedium,
+                        it,
+                        modifier = Modifier.padding(top = 10.dp),
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    state.updateMessage?.let {
-                        Text(
-                            it,
-                            modifier = Modifier.padding(top = 10.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (progress != null) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
-                        Text(
-                            "${(progress * 100).roundToInt()}%",
-                            modifier = Modifier.padding(top = 6.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                        )
-                    }
                 }
-            },
-            confirmButton = {
-                TextButton(onClick = onUpdate, enabled = progress == null) {
-                    Text(if (progress == null) "Update" else "Downloading…")
+                if (progress != null) {
+                    LinearProgressIndicator(
+                        progress = { progress },
+                        modifier = Modifier.fillMaxWidth().padding(top = 18.dp),
+                    )
+                    Text(
+                        "${(progress * 100).roundToInt()}%",
+                        modifier = Modifier.padding(top = 6.dp),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
                 }
-            },
-            dismissButton = {
-                if (progress == null) TextButton(onClick = onDismiss) { Text("Later") }
-            },
-        )
+            }
+            DialogActionButton(
+                title = if (progress == null) "Update" else "Downloading…",
+                emphasized = true,
+                onClick = { if (progress == null) onUpdate() },
+                modifier = Modifier.padding(top = 14.dp),
+            )
+            if (progress == null) {
+                DialogActionButton(title = "Later", onClick = onDismiss, modifier = Modifier.padding(top = 8.dp))
+            }
+        }
     } else if (state.updateMessage != null) {
-        AlertDialog(
-            onDismissRequest = onDismissMessage,
-            title = { Text("Updates") },
-            text = { Text(state.updateMessage.orEmpty()) },
-            confirmButton = { TextButton(onClick = onDismissMessage) { Text("OK") } },
-        )
+        AppFloatingDialog(onDismiss = onDismissMessage) {
+            Text("Updates", style = MaterialTheme.typography.titleLarge)
+            Text(
+                state.updateMessage.orEmpty(),
+                modifier = Modifier.padding(top = 10.dp),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            DialogActionButton(
+                title = "OK",
+                emphasized = true,
+                onClick = onDismissMessage,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
     }
 }
 
@@ -290,12 +342,12 @@ private fun AppBottomBar(
     onSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = LocalAppDarkTheme.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 18.dp, end = 18.dp, bottom = 14.dp)
+            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
             .height(78.dp),
         shape = RoundedCornerShape(26.dp),
         color = if (darkTheme) Color(0xFF1B1B1B) else Color.White,
@@ -343,18 +395,21 @@ private fun AppBottomBar(
                             imageVector = when (tab) {
                                 AppTab.HOME -> Icons.Outlined.Home
                                 AppTab.SEARCH -> Icons.Outlined.Search
+                                AppTab.UPDATES -> Icons.Rounded.Notifications
                                 AppTab.LIBRARY -> if (isSelected) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder
                                 AppTab.SETTINGS -> Icons.Rounded.Settings
                             },
                             contentDescription = tab.label,
-                            modifier = Modifier.size(23.dp),
+                            modifier = Modifier.size(22.dp),
                             tint = contentColor,
                         )
                         Text(
                             tab.label,
                             modifier = Modifier.padding(top = 2.dp),
                             style = MaterialTheme.typography.labelMedium,
+                            fontSize = 11.sp,
                             color = contentColor,
+                            maxLines = 1,
                         )
                     }
                 }
@@ -372,6 +427,7 @@ private fun navigationDirection(initial: AppRoute, target: AppRoute): Int {
         is AppRoute.Discover -> 1
         is AppRoute.SettingsPage -> if (section == SettingsSection.LICENSES) 2 else 1
         is AppRoute.Title -> 2
+        is AppRoute.Reader -> 3
     }
     return if (target.depth() >= initial.depth()) 1 else -1
 }
@@ -382,12 +438,14 @@ private val AppRoute.stateKey: String
         is AppRoute.Discover -> "discover:$category"
         is AppRoute.SettingsPage -> "settings:${section.name}"
         is AppRoute.Title -> "title:${series.id}"
+        is AppRoute.Reader -> "reader:${request.series.id}:${request.initialChapter.readingKey}"
     }
 
 private val AppTab.label: String
     get() = when (this) {
         AppTab.HOME -> "Home"
         AppTab.SEARCH -> "Search"
+        AppTab.UPDATES -> "Updates"
         AppTab.LIBRARY -> "Library"
         AppTab.SETTINGS -> "Settings"
     }

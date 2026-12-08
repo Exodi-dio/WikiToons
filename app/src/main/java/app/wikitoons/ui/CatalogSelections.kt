@@ -49,7 +49,7 @@ internal fun suggestionsFor(feed: List<Series>, series: Series): List<Series> {
                 .thenByDescending { it.popularity ?: 0L },
         )
     val sameKind = candidates.filter { it.kind == series.kind }
-    return CatalogDeduplicator.deduplicate(related + sameKind + candidates).take(12)
+    return (related + sameKind + candidates).distinctBy { it.id }.take(12)
 }
 
 internal fun recommendedForYou(feed: List<Series>, library: List<Series>): List<Series> {

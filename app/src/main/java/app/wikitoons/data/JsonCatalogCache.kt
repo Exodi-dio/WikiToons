@@ -22,10 +22,10 @@ class JsonCatalogCache(context: Context) : CatalogCache, MappingCache, EditionCa
     private val root = File(context.filesDir, "catalog_cache")
 
     override suspend fun popular(adult: Boolean, maxAgeMs: Long): List<Series>? =
-        readSeriesList(File(root, if (adult) "popular_adult_v3.json" else "popular_v3.json"), maxAgeMs)
+        readSeriesList(File(root, if (adult) "popular_adult_v4.json" else "popular_v4.json"), maxAgeMs)
 
     override suspend fun savePopular(adult: Boolean, series: List<Series>) =
-        writeSeriesList(File(root, if (adult) "popular_adult_v3.json" else "popular_v3.json"), series)
+        writeSeriesList(File(root, if (adult) "popular_adult_v4.json" else "popular_v4.json"), series)
 
     override suspend fun search(query: String, maxAgeMs: Long): List<Series>? =
         readSeriesList(File(root, "search/${query.hash()}.json"), maxAgeMs)
@@ -153,6 +153,7 @@ private fun Chapter.toJson(): JSONObject = JSONObject()
     .put("volume", volume)
     .put("publishedAt", publishedAt?.toEpochMilli())
     .put("url", url)
+    .put("providerId", providerId)
 
 private fun JSONObject.toChapter(): Chapter = Chapter(
     id = getString("id"),
@@ -161,6 +162,7 @@ private fun JSONObject.toChapter(): Chapter = Chapter(
     volume = if (has("volume")) optInt("volume") else null,
     publishedAt = if (has("publishedAt")) Instant.ofEpochMilli(getLong("publishedAt")) else null,
     url = getString("url"),
+    providerId = stringOrNull("providerId"),
 )
 
 private fun JSONObject.toStringMap(): Map<String, String> = buildMap {

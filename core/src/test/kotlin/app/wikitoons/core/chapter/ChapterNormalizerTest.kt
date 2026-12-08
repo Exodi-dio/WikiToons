@@ -68,6 +68,15 @@ class ChapterNormalizerTest {
     }
 
     @Test
+    fun `reading keys stay stable across providers`() {
+        val first = chapter("first", "Chapter 12").copy(number = "12.0".toBigDecimal(), providerId = "ONE")
+        val second = chapter("second", "Ch. 12").copy(number = "12".toBigDecimal(), providerId = "TWO")
+
+        assertEquals(first.readingKey, second.readingKey)
+        assertEquals("12", first.readingKey)
+    }
+
+    @Test
     fun `labelled title number overrides inconsistent provider sequence`() {
         val result = ChapterNormalizer.normalize(
             listOf(

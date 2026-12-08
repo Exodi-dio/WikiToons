@@ -10,9 +10,9 @@ import org.junit.Test
 class ProviderPortfolioTest {
     @Test
     fun `catalog is deliberately small and ids match parser constants`() {
-        assertEquals(16, ProviderPortfolio.all.size)
+        assertEquals(25, ProviderPortfolio.all.size)
         assertEquals(
-            setOf("ASURASCANS", "FLAMECOMICS", "VORTEXSCANS", "VIOLETSCANS", "TOPMANHUA", "WEBTOONS_EN", "RESETSCANS", "MANGADEX", "MANGAKATANA", "MANGAPLUSPARSER_EN", "MANGAKAKALOT", "TOONILY", "HENTAI20", "MANHWA18CC", "HENTAIWEBTOON", "MANHWA18COM"),
+            setOf("ASURASCANS", "FLAMECOMICS", "VORTEXSCANS", "VIOLETSCANS", "TOPMANHUA", "WEBTOONS_EN", "RESETSCANS", "MANGADEX", "MANGAKATANA", "MANGAPLUSPARSER_EN", "MANGAKAKALOT", "MANHUAPLUS", "MANHUAUS", "MANHUAHOT", "MANHUAFAST", "ROKARICOMICS", "DRAKESCANS", "HIVECOMIC", "MAGUSMANGA", "TEMPLESCAN", "TOONILY", "HENTAI20", "MANHWA18CC", "HENTAIWEBTOON", "MANHWA18COM"),
             ProviderPortfolio.all.mapTo(HashSet()) { it.id },
         )
         assertFalse(ProviderPortfolio.isAllowed("RANDOM_SOURCE"))

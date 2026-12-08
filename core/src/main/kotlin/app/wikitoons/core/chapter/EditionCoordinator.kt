@@ -35,27 +35,42 @@ class EditionCoordinator(
     private val locks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun load(series: Series): EditionResult = locks.getOrPut(series.id) { Mutex() }.withLock {
-        cache?.readEdition("pipeline-v4:${series.id}", EDITION_CACHE_MS)?.let { return@withLock it }
+        cache?.readEdition("pipeline-v5:${series.id}", EDITION_CACHE_MS)?.let { return@withLock it }
 
         val cachedMappings = resolver.cachedMappings(series)
         if (cachedMappings.isNotEmpty()) {
             val cached = loadFromMappings(series, cachedMappings)
             if (cached.selection != null) {
-                cache?.writeEdition("pipeline-v4:${series.id}", cached)
+                cache?.writeEdition("pipeline-v5:${series.id}", cached)
                 return@withLock cached
             }
         }
 
         val result = loadStreaming(series, forceRefresh = cachedMappings.isNotEmpty())
         if (result.selection != null || (result.mappingsFound == 0 && result.providerErrors.isEmpty())) {
-            cache?.writeEdition("pipeline-v4:${series.id}", result)
+            cache?.writeEdition("pipeline-v5:${series.id}", result)
         }
         result
     }
 
-    private suspend fun loadStreaming(series: Series, forceRefresh: Boolean): EditionResult = coroutineScope {
+    private suspend fun loadStreaming(series: Series, forceRefresh: Boolean): EditionResult {
+        val eligible = gateways.filter { ProviderPortfolio.get(it.providerId)?.supports(series) == true }
+            .sortedByDescending { ProviderPortfolio.get(it.providerId)?.priorityFor(series) ?: 0 }
+        val outcomes = mutableListOf<StreamOutcome>()
+        eligible.chunked(PROVIDER_BATCH_SIZE).forEach { batch ->
+            outcomes += loadBatch(series, batch, forceRefresh)
+            if (buildResult(series, outcomes).selection != null) return buildResult(series, outcomes)
+        }
+        return buildResult(series, outcomes)
+    }
+
+    private suspend fun loadBatch(
+        series: Series,
+        batch: List<ProviderGateway>,
+        forceRefresh: Boolean,
+    ): List<StreamOutcome> = coroutineScope {
         val channel = Channel<StreamOutcome>(Channel.UNLIMITED)
-        val jobs = gateways.map { gateway ->
+        val jobs = batch.map { gateway ->
             launch {
                 val resolution = resolver.resolveWith(series, gateway, forceRefresh)
                 val chapters = resolution.mappings.map { mapping -> async { loadChapters(gateway, mapping) } }
@@ -78,7 +93,7 @@ class EditionCoordinator(
         } finally {
             jobs.forEach { it.cancel() }
         }
-        buildResult(series, outcomes)
+        outcomes
     }
 
     private suspend fun loadFromMappings(series: Series, mappings: List<ProviderMapping>): EditionResult = coroutineScope {
@@ -156,5 +171,6 @@ class EditionCoordinator(
         const val EDITION_CACHE_MS = 30 * 60 * 1000L
         const val CHAPTER_TIMEOUT_MS = 20_000L
         const val FIRST_SUCCESS_GRACE_MS = 300L
+        const val PROVIDER_BATCH_SIZE = 4
     }
 }

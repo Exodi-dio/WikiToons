@@ -3,7 +3,6 @@ package app.wikitoons.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -20,15 +19,28 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LocalFire
+import androidx.compose.material.icons.rounded.NorthWest
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -57,11 +69,23 @@ internal fun SearchScreen(
     onOpen: (Series) -> Unit,
     onToggleSave: (Series) -> Unit,
     onSelectCategory: (String) -> Unit,
+    onSubmitSearch: () -> Unit,
+    onSelectQuery: (String) -> Unit,
+    onRemoveHistory: (String) -> Unit,
     onRetryHome: () -> Unit,
 ) {
     val query = state.query.trim()
+    var searchActive by rememberSaveable { mutableStateOf(false) }
+    val recommendations = remember(state.home) {
+        state.home.sortedWith(
+            compareByDescending<Series> { it.popularity ?: 0L }.thenByDescending { it.score?.tenPoint ?: 0f },
+        ).distinctBy { it.title }.take(8)
+    }
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     val categories = if (state.showAdultCategory) browseCategories else browseCategories - WikiToonsViewModel.ADULT_CATEGORY
+    LaunchedEffect(searchActive, query.isEmpty()) {
+        if (searchActive && query.isEmpty()) listState.scrollToItem(0)
+    }
 
     LazyColumn(
         state = listState,
@@ -73,9 +97,14 @@ internal fun SearchScreen(
         item {
             SearchField(
                 value = state.query,
-                onValueChange = onQueryChange,
+                onValueChange = {
+                    searchActive = true
+                    onQueryChange(it)
+                },
                 placeholder = "Search",
                 loading = state.searchLoading,
+                onFocusChanged = { searchActive = it },
+                onSearch = onSubmitSearch,
             )
         }
 
@@ -100,6 +129,39 @@ internal fun SearchScreen(
                 }
                 if (!state.searchLoading && state.searchResults.isEmpty() && state.searchError == null) {
                     item { EmptyState(title = "No results") }
+                }
+            }
+        } else if (searchActive) {
+            if (state.searchHistory.isNotEmpty()) {
+                item { SectionHeader("Recent searches") }
+                items(state.searchHistory, key = { "history-$it" }) { history ->
+                    SearchSuggestionRow(
+                        query = history,
+                        icon = Icons.Rounded.History,
+                        onClick = { onSelectQuery(history) },
+                        trailing = {
+                            IconButton(onClick = { onRemoveHistory(history) }) {
+                                Icon(Icons.Rounded.Close, contentDescription = "Remove $history from history")
+                            }
+                        },
+                    )
+                }
+            }
+            if (recommendations.isNotEmpty()) {
+                item { SectionHeader("Trending searches", icon = Icons.Rounded.LocalFire) }
+                items(recommendations, key = { "recommended-${it.id}" }) { series ->
+                    SearchSuggestionRow(
+                        query = series.title,
+                        icon = Icons.Rounded.LocalFire,
+                        onClick = { onSelectQuery(series.title) },
+                        trailing = {
+                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                                IconButton(onClick = { onSelectQuery(series.title) }) {
+                                    Icon(Icons.Rounded.NorthWest, contentDescription = "Search ${series.title}")
+                                }
+                            }
+                        },
+                    )
                 }
             }
         } else {
@@ -138,6 +200,40 @@ internal fun SearchScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SearchSuggestionRow(
+    query: String,
+    icon: ImageVector,
+    onClick: () -> Unit,
+    trailing: @Composable () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onClick),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+    ) {
+        Row(
+            modifier = Modifier.padding(start = 14.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(21.dp),
+            )
+            Text(
+                query,
+                modifier = Modifier.padding(start = 13.dp).weight(1f),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            trailing()
         }
     }
 }
@@ -200,7 +296,7 @@ private fun CategoryCard(
                     ) {
                         Image(
                             painter = painterResource(
-                                if (isSystemInDarkTheme()) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black,
+                                if (LocalAppDarkTheme.current) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black,
                             ),
                             contentDescription = null,
                             modifier = Modifier.size(32.dp),

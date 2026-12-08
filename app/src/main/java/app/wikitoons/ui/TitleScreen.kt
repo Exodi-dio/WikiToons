@@ -3,9 +3,10 @@ package app.wikitoons.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,10 +28,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,9 +46,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
@@ -61,6 +68,7 @@ import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.Instant
 
@@ -71,15 +79,18 @@ internal fun TitleScreen(
     saved: Boolean,
     suggestions: List<Series>,
     isSuggestionSaved: (Series) -> Boolean,
+    readChapterKeys: Set<String>,
     onToggleSave: (Series) -> Unit,
     onOpenSuggestion: (Series) -> Unit,
+    onOpenChapter: (List<Chapter>, Chapter) -> Unit,
+    onChapterRead: (Chapter, Boolean) -> Unit,
     onGenreClick: (String) -> Unit,
     onEnriched: (Series) -> Unit,
     onBack: () -> Unit,
 ) {
     BackHandler(onBack = onBack)
     val view = LocalView.current
-    val darkTheme = isSystemInDarkTheme()
+    val darkTheme = LocalAppDarkTheme.current
     if (!view.isInEditMode) {
         DisposableEffect(view, darkTheme) {
             val controller = WindowInsetsControllerCompat((view.context as android.app.Activity).window, view)
@@ -93,6 +104,14 @@ internal fun TitleScreen(
     var attempt by remember(original.id) { mutableIntStateOf(0) }
     var error by remember(original.id) { mutableStateOf<String?>(null) }
     var expanded by remember(original.id) { mutableStateOf(false) }
+    var chapterAction by remember(original.id) { mutableStateOf<Chapter?>(null) }
+    var downloadedKeys by remember(original.id) { mutableStateOf<Set<String>>(emptySet()) }
+    var downloadProgress by remember(original.id) { mutableStateOf<Map<String, Float>>(emptyMap()) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(series.id) {
+        downloadedKeys = withContext(Dispatchers.IO) { app.reader.downloadedChapterKeys(series) }
+    }
 
     LaunchedEffect(original.id, attempt) {
         loading = true
@@ -123,7 +142,8 @@ internal fun TitleScreen(
     }
 
     val synopsis = series.synopsis?.takeIf { it.isNotBlank() } ?: "No synopsis available"
-    val chapters = remember(selection) { selection?.chapters?.asReversed().orEmpty() }
+    val orderedChapters = remember(selection) { selection?.chapters.orEmpty() }
+    val chapters = remember(orderedChapters) { orderedChapters.asReversed() }
     val schedule = remember(selection, series.status) {
         ChapterScheduler.infer(series.status, selection?.chapters.orEmpty(), Instant.now())
     }
@@ -231,10 +251,69 @@ internal fun TitleScreen(
                 }
             }
         }
-        items(chapters, key = { "chapter-${it.id}" }) { chapter ->
+        items(chapters, key = { "chapter-${it.providerId}-${it.id}" }) { chapter ->
             Box(modifier = Modifier.animateItem().padding(start = 18.dp, end = 18.dp, bottom = 10.dp)) {
-                ChapterCard(chapter)
+                ChapterCard(
+                    chapter = chapter,
+                    read = chapter.readingKey in readChapterKeys,
+                    downloaded = chapter.readingKey in downloadedKeys,
+                    downloadProgress = downloadProgress[chapter.readingKey],
+                    onClick = { onOpenChapter(orderedChapters, chapter) },
+                    onLongClick = { chapterAction = chapter },
+                )
             }
+        }
+    }
+
+    chapterAction?.let { chapter ->
+        val read = chapter.readingKey in readChapterKeys
+        val downloaded = chapter.readingKey in downloadedKeys
+        AppFloatingDialog(onDismiss = { chapterAction = null }) {
+            Text(
+                chapter.number?.stripTrailingZeros()?.toPlainString()?.let { "Chapter $it" } ?: chapter.title,
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
+                style = MaterialTheme.typography.titleLarge,
+            )
+            DialogActionButton(
+                title = if (read) "Mark as unread" else "Mark as read",
+                icon = Icons.Rounded.CheckCircle,
+                onClick = {
+                    onChapterRead(chapter, !read)
+                    chapterAction = null
+                },
+                modifier = Modifier.padding(top = 10.dp),
+            )
+            DialogActionButton(
+                title = if (downloaded) "Remove saved chapter" else "Save chapter offline",
+                icon = if (downloaded) Icons.Rounded.Delete else Icons.Rounded.Download,
+                onClick = {
+                    chapterAction = null
+                    if (downloaded) {
+                        app.reader.deleteChapter(series, chapter)
+                        downloadedKeys = downloadedKeys - chapter.readingKey
+                    } else {
+                        scope.launch {
+                            downloadProgress = downloadProgress + (chapter.readingKey to 0f)
+                            runCatching {
+                                app.reader.downloadChapter(series, chapter) { progress ->
+                                    downloadProgress = downloadProgress + (chapter.readingKey to progress)
+                                }
+                            }.onSuccess {
+                                downloadedKeys = downloadedKeys + chapter.readingKey
+                            }.onFailure {
+                                error = "Could not save this chapter"
+                            }
+                            downloadProgress = downloadProgress - chapter.readingKey
+                        }
+                    }
+                },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            DialogActionButton(
+                title = "Cancel",
+                onClick = { chapterAction = null },
+                modifier = Modifier.padding(top = 8.dp),
+            )
         }
     }
 }
@@ -254,7 +333,7 @@ private fun TitleHero(
     ) {
         ProviderCover(
             series,
-            Modifier.fillMaxSize().blur(34.dp),
+            Modifier.fillMaxSize().blur(20.dp),
             highResolution = true,
         )
         Box(
@@ -384,41 +463,68 @@ private val chapterPrefix = Regex(
     "(?i)^\\s*(?:chapter|chap|ch\\.?|episode|ep\\.?)\\s*#?\\s*\\d+(?:\\.\\d+)?\\s*(?:[-:–—]\\s*)?",
 )
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun ChapterCard(chapter: Chapter) {
+private fun ChapterCard(
+    chapter: Chapter,
+    read: Boolean,
+    downloaded: Boolean,
+    downloadProgress: Float?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().alpha(if (read) 0.55f else 1f),
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Row(
-            modifier = Modifier.padding(horizontal = 17.dp, vertical = 15.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                val numberLabel = chapter.number?.stripTrailingZeros()?.toPlainString()?.let { "Chapter $it" }
-                    ?: chapter.title
-                val subtitle = if (chapter.number == null) "" else chapter.title.replace(chapterPrefix, "").trim()
-                Text(numberLabel, style = MaterialTheme.typography.titleMedium)
-                if (subtitle.isNotEmpty() && !subtitle.equals(numberLabel, ignoreCase = true)) {
-                    Text(
-                        subtitle,
-                        modifier = Modifier.padding(top = 3.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
+        Column {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                    .padding(horizontal = 17.dp, vertical = 15.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    val numberLabel = chapter.number?.stripTrailingZeros()?.toPlainString()?.let { "Chapter $it" }
+                        ?: chapter.title
+                    val subtitle = if (chapter.number == null) "" else chapter.title.replace(chapterPrefix, "").trim()
+                    Text(numberLabel, style = MaterialTheme.typography.titleMedium)
+                    if (subtitle.isNotEmpty() && !subtitle.equals(numberLabel, ignoreCase = true)) {
+                        Text(
+                            subtitle,
+                            modifier = Modifier.padding(top = 3.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                if (downloaded) {
+                    Icon(
+                        Icons.Rounded.Download,
+                        contentDescription = "Saved offline",
+                        modifier = Modifier.padding(start = 8.dp).size(17.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
+                Text(
+                    remember(chapter.publishedAt) { ChapterDateFormatter.format(chapter.publishedAt, Instant.now()) },
+                    modifier = Modifier.padding(start = 12.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (LocalAppDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5B467E),
+                    maxLines = 1,
+                )
             }
-            Text(
-                remember(chapter.publishedAt) { ChapterDateFormatter.format(chapter.publishedAt, Instant.now()) },
-                modifier = Modifier.padding(start = 12.dp),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (isSystemInDarkTheme()) Color(0xFFD8CCFF) else Color(0xFF5B467E),
-                maxLines = 1,
-            )
+            if (downloadProgress != null) {
+                LinearProgressIndicator(
+                    progress = { downloadProgress },
+                    modifier = Modifier.fillMaxWidth().padding(start = 17.dp, end = 17.dp, bottom = 12.dp),
+                )
+            }
         }
     }
 }

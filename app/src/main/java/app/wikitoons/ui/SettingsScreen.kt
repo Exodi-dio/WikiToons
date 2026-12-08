@@ -6,7 +6,6 @@ import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -21,11 +20,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryBooks
+import androidx.compose.material.icons.rounded.MenuBook
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
@@ -50,9 +51,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.wikitoons.BuildConfig
 import app.wikitoons.R
+import app.wikitoons.data.ReaderBackground
+import app.wikitoons.data.ReaderFit
+import app.wikitoons.data.ReaderSettings
+import app.wikitoons.data.ReadingMode
 
 internal enum class SettingsSection(val title: String) {
     PREFERENCES("Preferences"),
+    APPEARANCE("Appearance"),
+    READER("Reader"),
     LIBRARY("Library"),
     ABOUT("About"),
     LICENSES("Licenses"),
@@ -81,6 +88,20 @@ internal fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsNavigationRow(
+                    title = "Appearance",
+                    subtitle = "System, light and dark themes",
+                    icon = Icons.Rounded.Brightness6,
+                    onClick = { onOpenSection(SettingsSection.APPEARANCE) },
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    title = "Reader",
+                    subtitle = "Reading mode, display and controls",
+                    icon = Icons.Rounded.MenuBook,
+                    onClick = { onOpenSection(SettingsSection.READER) },
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
                     title = "Library",
                     subtitle = "${state.libraryColumns} titles per row",
                     icon = Icons.Rounded.LibraryBooks,
@@ -104,6 +125,8 @@ internal fun SettingsSectionScreen(
     state: AppUiState,
     onAdultVisibilityChange: (Boolean) -> Unit,
     onColumnsChange: (Int) -> Unit,
+    onThemeModeChange: (AppThemeMode) -> Unit,
+    onReaderSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
     onCheckUpdates: () -> Unit,
     onOpenSection: (SettingsSection) -> Unit,
     onBack: () -> Unit,
@@ -133,6 +156,135 @@ internal fun SettingsSectionScreen(
                 }
                 item {
                     SettingsNote("Adult titles remain separate from Home and general discovery. Turning this off hides the category without changing your saved titles.")
+                }
+            }
+            SettingsSection.APPEARANCE -> {
+                item { SettingsCaption("Theme") }
+                item {
+                    SettingsGroup {
+                        AppThemeMode.entries.forEachIndexed { index, mode ->
+                            if (index > 0) SettingsDivider()
+                            SettingsChoiceRow(
+                                title = when (mode) {
+                                    AppThemeMode.SYSTEM -> "System"
+                                    AppThemeMode.LIGHT -> "Light"
+                                    AppThemeMode.DARK -> "Dark"
+                                },
+                                subtitle = when (mode) {
+                                    AppThemeMode.SYSTEM -> "Follow this device"
+                                    AppThemeMode.LIGHT -> "Bright surfaces with dark text"
+                                    AppThemeMode.DARK -> "Dark surfaces with light text"
+                                },
+                                selected = state.themeMode == mode,
+                                onClick = { onThemeModeChange(mode) },
+                            )
+                        }
+                    }
+                }
+            }
+            SettingsSection.READER -> {
+                item { SettingsCaption("Reading mode") }
+                item {
+                    SettingsGroup {
+                        ReadingMode.entries.forEachIndexed { index, mode ->
+                            if (index > 0) SettingsDivider()
+                            SettingsChoiceRow(
+                                title = mode.label,
+                                subtitle = if (mode == ReadingMode.WEBTOON) "Continuous scrolling for long strips" else "Paged horizontal reading",
+                                selected = state.readerSettings.mode == mode,
+                                onClick = { onReaderSettingsChange { it.copy(mode = mode) } },
+                            )
+                        }
+                    }
+                }
+                item { SettingsCaption("Display") }
+                item {
+                    SettingsGroup {
+                        ReaderBackground.entries.forEachIndexed { index, background ->
+                            if (index > 0) SettingsDivider()
+                            SettingsChoiceRow(
+                                title = "${background.label} background",
+                                subtitle = null,
+                                selected = state.readerSettings.background == background,
+                                onClick = { onReaderSettingsChange { it.copy(background = background) } },
+                            )
+                        }
+                        ReaderFit.entries.forEach { fit ->
+                            SettingsDivider()
+                            SettingsChoiceRow(
+                                title = fit.label,
+                                subtitle = null,
+                                selected = state.readerSettings.fit == fit,
+                                onClick = { onReaderSettingsChange { it.copy(fit = fit) } },
+                            )
+                        }
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Page transitions",
+                            subtitle = "Animate horizontal page changes",
+                            icon = Icons.Rounded.MenuBook,
+                            checked = state.readerSettings.transitions,
+                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(transitions = value) } },
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Page number",
+                            subtitle = "Show reading progress in the reader",
+                            icon = Icons.Rounded.MenuBook,
+                            checked = state.readerSettings.showPageNumber,
+                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(showPageNumber = value) } },
+                        )
+                    }
+                }
+                item { SettingsCaption("Controls") }
+                item {
+                    SettingsGroup {
+                        SettingsToggleRow(
+                            title = "Keep screen on",
+                            subtitle = "Prevent the display from sleeping while reading",
+                            icon = Icons.Rounded.MenuBook,
+                            checked = state.readerSettings.keepScreenOn,
+                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(keepScreenOn = value) } },
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Volume key navigation",
+                            subtitle = "Turn pages with the hardware volume buttons",
+                            icon = Icons.Rounded.MenuBook,
+                            checked = state.readerSettings.volumeKeys,
+                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(volumeKeys = value) } },
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Double-tap zoom",
+                            subtitle = "Toggle between fitted and zoomed pages",
+                            icon = Icons.Rounded.MenuBook,
+                            checked = state.readerSettings.doubleTapZoom,
+                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(doubleTapZoom = value) } },
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Invert tap navigation",
+                            subtitle = "Swap the previous and next tap zones",
+                            icon = Icons.Rounded.MenuBook,
+                            checked = state.readerSettings.invertTaps,
+                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(invertTaps = value) } },
+                        )
+                    }
+                }
+                item { SettingsCaption("Performance") }
+                item {
+                    SettingsGroup {
+                        listOf(0, 1, 2, 3, 5).forEachIndexed { index, count ->
+                            if (index > 0) SettingsDivider()
+                            SettingsChoiceRow(
+                                title = if (count == 0) "No page preloading" else "Preload $count ${if (count == 1) "page" else "pages"}",
+                                subtitle = null,
+                                selected = state.readerSettings.preloadPages == count,
+                                onClick = { onReaderSettingsChange { it.copy(preloadPages = count) } },
+                            )
+                        }
+                    }
                 }
             }
             SettingsSection.LIBRARY -> {
@@ -239,7 +391,7 @@ private fun AboutIdentity() {
             Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
                 Image(
                     painter = painterResource(
-                        if (isSystemInDarkTheme()) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black,
+                        if (LocalAppDarkTheme.current) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black,
                     ),
                     contentDescription = "WikiToons",
                     modifier = Modifier.padding(18.dp).height(62.dp),
