@@ -37,7 +37,7 @@ internal data class ReaderSettings(
     val invertTaps: Boolean = false,
     val leftHandedScrubber: Boolean = false,
     val showPageNumber: Boolean = true,
-    val preloadPages: Int = 2,
+    val preloadPages: Int = 3,
 )
 
 internal data class ReadingPosition(
@@ -174,7 +174,7 @@ internal class ReadingStore(context: Context) {
         invertTaps = preferences.getBoolean("invert_taps", false),
         leftHandedScrubber = preferences.getBoolean("left_handed_scrubber", false),
         showPageNumber = preferences.getBoolean("show_page_number", true),
-        preloadPages = preferences.getInt("preload_pages", 2).coerceIn(0, 5),
+        preloadPages = preferences.getInt("preload_pages", 3).coerceIn(0, 5),
     )
 
     fun saveSettings(settings: ReaderSettings) {

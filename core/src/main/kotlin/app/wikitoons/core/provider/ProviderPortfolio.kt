@@ -187,6 +187,20 @@ object ProviderPortfolio {
             priority = 101,
         ),
         ProviderDefinition(
+            id = "WEEBCENTRAL",
+            displayName = "Weeb Central",
+            coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.GENERAL_MANHUA),
+            defaultContentRating = ContentRating.MATURE,
+            priority = 96,
+        ),
+        ProviderDefinition(
+            id = "MANGAFIRE_EN",
+            displayName = "MangaFire",
+            coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.GENERAL_MANHUA, Coverage.GENERAL_MANGA),
+            defaultContentRating = ContentRating.MATURE,
+            priority = 92,
+        ),
+        ProviderDefinition(
             id = "TOONILY",
             displayName = "Toonily",
             coverage = setOf(Coverage.ROMANCE, Coverage.ADULT),

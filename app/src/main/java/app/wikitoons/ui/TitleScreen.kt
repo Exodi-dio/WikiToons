@@ -51,7 +51,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,11 +69,11 @@ import app.wikitoons.core.model.Chapter
 import app.wikitoons.core.model.ChapterSelection
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
+import app.wikitoons.data.DownloadStatus
 import app.wikitoons.data.ReadingPosition
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.withContext
 import java.time.Instant
 
@@ -122,12 +121,22 @@ internal fun TitleScreen(
     var downloadedKeys by remember(original.id) { mutableStateOf<Set<String>>(emptySet()) }
     var downloadProgress by remember(original.id) { mutableStateOf<Map<String, Float>>(emptyMap()) }
     var downloadAllProgress by remember(original.id) { mutableStateOf<Float?>(null) }
-    var downloadJob by remember(original.id) { mutableStateOf<Job?>(null) }
     var selectedChapters by remember(original.id) { mutableStateOf<Set<String>>(emptySet()) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(series.id) {
         downloadedKeys = withContext(Dispatchers.IO) { app.reader.downloadedChapterKeys(series) }
+    }
+    LaunchedEffect(series.id) {
+        app.downloads.tasksFor(series.id).collect { items ->
+            val active = items.filter { it.status == DownloadStatus.QUEUED || it.status == DownloadStatus.DOWNLOADING }
+            downloadProgress = active.associate { it.chapter.readingKey to it.progress }
+            downloadAllProgress = if (active.size > 1) active.map { it.progress }.average().toFloat() else null
+            downloadedKeys = downloadedKeys + items.filter { it.status == DownloadStatus.COMPLETED }
+                .map { it.chapter.readingKey }
+        }
+    }
+    LaunchedEffect(downloadedKeys) {
+        if (downloadedKeys.isNotEmpty()) onDownloadsChanged()
     }
 
     LaunchedEffect(original.id, attempt) {
@@ -166,32 +175,8 @@ internal fun TitleScreen(
     val chapters = remember(orderedChapters) { orderedChapters.asReversed() }
 
     fun enqueueDownloads(targets: List<Chapter>) {
-        if (downloadJob?.isActive == true) return
         val pending = targets.filter { it.readingKey !in downloadedKeys && it.readingKey !in downloadProgress }
-        if (pending.isEmpty()) return
-        downloadJob = scope.launch {
-            if (pending.size > 1) downloadAllProgress = 0f
-            pending.forEachIndexed { index, chapter ->
-                downloadProgress = downloadProgress + (chapter.readingKey to 0f)
-                runCatching {
-                    app.reader.downloadChapter(series, chapter) { progress ->
-                        downloadProgress = downloadProgress + (chapter.readingKey to progress)
-                        if (pending.size > 1) {
-                            downloadAllProgress = (index + progress) / pending.size
-                        }
-                    }
-                }.onSuccess {
-                    downloadedKeys = downloadedKeys + chapter.readingKey
-                    onDownloadsChanged()
-                }.onFailure {
-                    error = "Could not download ${chapter.displayLabel()}"
-                }
-                downloadProgress = downloadProgress - chapter.readingKey
-                if (error != null) return@launch
-            }
-            downloadAllProgress = null
-            downloadJob = null
-        }
+        if (pending.isNotEmpty()) app.downloads.enqueue(series, pending)
     }
 
     val schedule = remember(selection, series.status) {
@@ -431,7 +416,7 @@ internal fun TitleScreen(
                 onClick = {
                     chapterAction = null
                     if (downloaded) {
-                        app.reader.deleteChapter(series, chapter)
+                        app.downloads.remove(series, chapter)
                         downloadedKeys = downloadedKeys - chapter.readingKey
                         onDownloadsChanged()
                     } else {

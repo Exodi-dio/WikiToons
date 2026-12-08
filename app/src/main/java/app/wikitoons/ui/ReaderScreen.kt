@@ -25,10 +25,15 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.ArrowBackIosNew
@@ -97,6 +102,7 @@ internal fun ReaderScreen(
         mutableIntStateOf(if (position?.chapterKey == chapter.readingKey) position.page else request.initialPage)
     }
     var controlsVisible by rememberSaveable { mutableStateOf(false) }
+    var scrubbing by remember { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
@@ -150,7 +156,7 @@ internal fun ReaderScreen(
     }
 
     LaunchedEffect(chapter.readingKey, currentPage, pages.size) {
-        if (pages.isNotEmpty()) onPosition(chapter, currentPage, pages.size)
+        if (pages.isNotEmpty() && !scrubbing) onPosition(chapter, currentPage, pages.size)
     }
 
     LaunchedEffect(pages, currentPage, settings.preloadPages) {
@@ -210,15 +216,44 @@ internal fun ReaderScreen(
                         listState.scrollToItem(currentPage)
                     }
                 }
+                var overscroll by remember(chapter.readingKey) { mutableStateOf(0f) }
+                val transitionConnection = remember(chapterIndex, listState) {
+                    object : NestedScrollConnection {
+                        override fun onPostScroll(
+                            consumed: Offset,
+                            available: Offset,
+                            source: NestedScrollSource,
+                        ): Offset {
+                            if (available.y != 0f) overscroll = (overscroll + available.y).coerceIn(-220f, 220f)
+                            if (overscroll < -160f && chapterIndex < request.chapters.lastIndex) {
+                                overscroll = 0f
+                                openChapter(request.chapters[chapterIndex + 1])
+                            } else if (overscroll > 160f && chapterIndex > 0) {
+                                overscroll = 0f
+                                openChapter(request.chapters[chapterIndex - 1])
+                            }
+                            return Offset.Zero
+                        }
+                    }
+                }
                 LazyColumn(
                     state = listState,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().nestedScroll(transitionConnection),
                     verticalArrangement = if (settings.mode == ReadingMode.WEBTOON_GAPS) {
                         Arrangement.spacedBy(12.dp)
                     } else {
                         Arrangement.Top
                     },
                 ) {
+                    if (chapterIndex > 0) {
+                        item {
+                            ChapterTransitionCard(
+                                direction = "Previous chapter",
+                                chapter = request.chapters[chapterIndex - 1],
+                                onClick = { openChapter(request.chapters[chapterIndex - 1]) },
+                            )
+                        }
+                    }
                     items(pages.size, key = { pages[it].url }) { index ->
                         ReaderPageImage(
                             app = app,
@@ -238,6 +273,15 @@ internal fun ReaderScreen(
                             },
                         )
                     }
+                    if (chapterIndex < request.chapters.lastIndex) {
+                        item {
+                            ChapterTransitionCard(
+                                direction = "Next chapter",
+                                chapter = request.chapters[chapterIndex + 1],
+                                onClick = { openChapter(request.chapters[chapterIndex + 1]) },
+                            )
+                        }
+                    }
                 }
             }
             pages.isNotEmpty() && settings.mode == ReadingMode.PAGED_VERTICAL -> {
@@ -246,7 +290,11 @@ internal fun ReaderScreen(
                     LaunchedEffect(pagerState.currentPage) { currentPage = pagerState.currentPage }
                     LaunchedEffect(currentPage) {
                         if (pagerState.currentPage != currentPage) {
-                            if (settings.transitions) pagerState.animateScrollToPage(currentPage) else pagerState.scrollToPage(currentPage)
+                            if (settings.transitions && !scrubbing) {
+                                pagerState.animateScrollToPage(currentPage)
+                            } else {
+                                pagerState.scrollToPage(currentPage)
+                            }
                         }
                     }
                     VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 1) { index ->
@@ -276,7 +324,11 @@ internal fun ReaderScreen(
                     LaunchedEffect(pagerState.currentPage) { currentPage = pagerState.currentPage }
                     LaunchedEffect(currentPage) {
                         if (pagerState.currentPage != currentPage) {
-                            if (settings.transitions) pagerState.animateScrollToPage(currentPage) else pagerState.scrollToPage(currentPage)
+                            if (settings.transitions && !scrubbing) {
+                                pagerState.animateScrollToPage(currentPage)
+                            } else {
+                                pagerState.scrollToPage(currentPage)
+                            }
                         }
                     }
                     HorizontalPager(
@@ -345,6 +397,7 @@ internal fun ReaderScreen(
                 page = currentPage,
                 pageCount = pages.size,
                 onPage = { currentPage = it.coerceIn(pages.indices) },
+                onScrubbingChanged = { scrubbing = it },
                 contentColor = contentColor,
                 background = background,
                 modifier = Modifier.align(
@@ -450,6 +503,36 @@ private fun ReaderPageImage(
             failed -> Text("Page unavailable", color = contentColor, style = MaterialTheme.typography.bodyMedium)
             showLoading -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = contentColor, strokeWidth = 2.dp)
             else -> Unit
+        }
+    }
+}
+
+@Composable
+private fun ChapterTransitionCard(
+    direction: String,
+    chapter: Chapter,
+    onClick: () -> Unit,
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        shape = RoundedCornerShape(20.dp),
+        color = Color(0xFF242424),
+        contentColor = Color.White,
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(direction, style = MaterialTheme.typography.labelMedium, color = Color.White.copy(alpha = 0.68f))
+            Text(
+                chapter.displayLabel(),
+                modifier = Modifier.padding(top = 5.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            DialogActionButton(
+                title = "Open ${chapter.displayLabel()}",
+                onClick = onClick,
+                modifier = Modifier.padding(top = 12.dp),
+            )
         }
     }
 }

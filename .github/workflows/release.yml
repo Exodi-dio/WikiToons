@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.11
+        default: v0.1.0-alpha.12
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 11
+        default: WikiToons 0.1.0 Alpha 12
 
 permissions:
   contents: write
@@ -45,11 +45,13 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Feed recovery, reader scrubber, and updater hotfix.
+            Sources, chapter transitions, and download queue update.
 
-            Restores the working API-driven Home and Search catalogs and their populated cache. Asura and Flame are now the primary Manhwa chapter sources. Removes the blocking catalog-verification layer that left Home empty and slowed the UI.
+            Restores the complete previous source portfolio and adds Weeb Central and MangaFire, with Asura and Flame remaining the primary Manhwa sources. Keeps the working API-driven Home and Search catalogs.
 
-            Redesigns the reader scrubber with a page-count-responsive dotted rail, horizontal position indicator, right-edge placement, and monochrome styling. Continuous scrolling synchronizes directly during dragging to prevent jitter. Long-strip, long-strip-with-gaps, paged-vertical, LTR/RTL, downloads, reading history, and bulk chapter actions remain included.
+            Adds previous/next chapter preview cards and intentional overscroll transitions in continuous reading. The reader scrubber now uses responsive dotted rails, direct synchronization, and drag start/end handling to avoid position-write and animation feedback. Page preloading defaults to three pages.
 
-            The updater now compares recent releases by version rather than relying on GitHub response order, and shows determinate download progress in the prompt and Updates screen. Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
+            Adds Updates → Downloads with queued/downloading/paused/completed states, per-chapter cancellation, and three-dot Pause all/Resume/Cancel all menus. Title covers in Updates, History, and Downloads open the title page independently of Continue. Includes encrypted app-private downloads, reading history, bulk chapter actions, and updater version-order robustness.
+
+            Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
           files: WikiToons-${{ inputs.tag }}-release.apk

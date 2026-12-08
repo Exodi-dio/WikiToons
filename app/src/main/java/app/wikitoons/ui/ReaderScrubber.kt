@@ -31,6 +31,7 @@ internal fun ReaderScrubber(
     page: Int,
     pageCount: Int,
     onPage: (Int) -> Unit,
+    onScrubbingChanged: (Boolean) -> Unit = {},
     contentColor: Color,
     background: Color,
     modifier: Modifier = Modifier,
@@ -63,8 +64,13 @@ internal fun ReaderScrubber(
                         }
                         detectTapGestures { offset -> update(offset.y) }
                         detectDragGestures(
-                            onDragStart = { offset -> update(offset.y) },
+                            onDragStart = { offset ->
+                                onScrubbingChanged(true)
+                                update(offset.y)
+                            },
                             onDrag = { change, _ -> update(change.position.y) },
+                            onDragCancel = { onScrubbingChanged(false) },
+                            onDragEnd = { onScrubbingChanged(false) },
                         )
                     },
                 ) {

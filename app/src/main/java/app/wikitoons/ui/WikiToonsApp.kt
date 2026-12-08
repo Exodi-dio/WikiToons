@@ -59,6 +59,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikitoons.WikiToonsApplication
+import app.wikitoons.data.DownloadItem
 import app.wikitoons.data.ReadingPosition
 import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
@@ -78,6 +79,7 @@ internal fun WikiToonsApp(
     viewModel: WikiToonsViewModel,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val downloadTasks by app.downloads.tasks.collectAsStateWithLifecycle()
     var showExitConfirmation by rememberSaveable { mutableStateOf(false) }
     val routeStateHolder = rememberSaveableStateHolder()
     val selectedSeries = state.selectedSeries
@@ -198,6 +200,7 @@ internal fun WikiToonsApp(
                         tab = destination.tab,
                         state = state,
                         viewModel = viewModel,
+                        downloadTasks = downloadTasks,
                     )
                     }
                 }
@@ -257,6 +260,7 @@ private fun MainTabScreen(
     tab: AppTab,
     state: AppUiState,
     viewModel: WikiToonsViewModel,
+    downloadTasks: List<DownloadItem>,
 ) {
     when (tab) {
         AppTab.HOME -> HomeScreen(
@@ -289,6 +293,12 @@ private fun MainTabScreen(
                 viewModel.openReader(entry.series, listOf(entry.chapter), entry.chapter, entry.page)
             },
             onDeleteHistory = viewModel::deleteHistory,
+            downloadTasks = downloadTasks,
+            onOpenTitle = viewModel::openSeries,
+            onPause = app.downloads::pause,
+            onResume = app.downloads::resume,
+            onCancel = app.downloads::cancel,
+            onCancelChapter = app.downloads::cancelChapter,
         )
         AppTab.LIBRARY -> LibraryScreen(
             state = state,
