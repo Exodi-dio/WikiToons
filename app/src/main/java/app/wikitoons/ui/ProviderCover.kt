@@ -22,6 +22,7 @@ import app.wikitoons.core.model.Series
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import coil3.size.Size
 
 @Composable
 internal fun ProviderCover(
@@ -38,8 +39,14 @@ internal fun ProviderCover(
     val model = if (useFallback) fallbackUrl else coverUrl
     var loaded by remember(model) { mutableStateOf(false) }
     val context = LocalContext.current
-    val request = remember<ImageRequest?>(model) {
-        model?.let { ImageRequest.Builder(context).data(it).crossfade(160).build() }
+    val request = remember<ImageRequest?>(model, highResolution) {
+        model?.let {
+            ImageRequest.Builder(context)
+                .data(it)
+                .size(if (highResolution) Size(768, 1152) else Size(256, 384))
+                .crossfade(140)
+                .build()
+        }
     }
 
     Box(

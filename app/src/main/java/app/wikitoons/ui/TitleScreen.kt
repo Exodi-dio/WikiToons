@@ -51,7 +51,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -333,8 +332,8 @@ private fun TitleHero(
     ) {
         ProviderCover(
             series,
-            Modifier.fillMaxSize().blur(20.dp),
-            highResolution = true,
+            Modifier.fillMaxSize(),
+            highResolution = false,
         )
         Box(
             modifier = Modifier.fillMaxSize().background(

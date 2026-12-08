@@ -37,7 +37,7 @@ internal fun List<Series>.matchingLibraryQuery(query: String): List<Series> {
 
 internal fun suggestionsFor(feed: List<Series>, series: Series): List<Series> {
     val candidates = feed.filter { candidate ->
-        !CatalogDeduplicator.areSameWork(candidate, series) && if (series.kind == SeriesKind.MANGA) {
+        candidate.id != series.id && if (series.kind == SeriesKind.MANGA) {
             candidate.kind == SeriesKind.MANGA
         } else {
             candidate.kind != SeriesKind.MANGA

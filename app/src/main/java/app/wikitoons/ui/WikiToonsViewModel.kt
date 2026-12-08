@@ -64,14 +64,13 @@ internal data class AppUiState(
     val updatesLoading: Boolean = false,
     val updatesError: String? = null,
     val library: List<Series> = emptyList(),
+    val savedWorkIndex: SavedWorkIndex = SavedWorkIndex(library),
     val libraryColumns: Int = 3,
     val availableUpdate: AppUpdate? = null,
     val updateChecking: Boolean = false,
     val updateDownloadProgress: Float? = null,
     val updateMessage: String? = null,
 ) {
-    private val savedWorkIndex = SavedWorkIndex(library)
-
     fun isSaved(series: Series): Boolean = savedWorkIndex.contains(series)
 }
 
@@ -104,7 +103,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     init {
         viewModelScope.launch(libraryDispatcher) {
             val saved = app.library.canonicalAll()
-            mutableState.update { it.copy(library = saved) }
+            mutableState.update { it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved)) }
         }
         refreshHome()
         checkForUpdates()
@@ -141,12 +140,17 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     }
 
     fun openSeries(series: Series) {
-        if (mutableState.value.selectedTab == AppTab.SEARCH && mutableState.value.selectedCategory == null) {
-            recordSearch(mutableState.value.query)
-        }
         val saved = mutableState.value.library.firstOrNull { CatalogDeduplicator.areSameWork(it, series) }
-        val opened = if (saved == null) series else CatalogDeduplicator.merge(saved, series).copy(id = saved.id)
+        val opened = if (saved == null || saved.id == series.id) {
+            series
+        } else {
+            CatalogDeduplicator.merge(saved, series).copy(id = saved.id)
+        }
         mutableState.update { it.copy(selectedSeries = opened, readerRequest = null) }
+        if (mutableState.value.selectedTab == AppTab.SEARCH && mutableState.value.selectedCategory == null) {
+            val query = mutableState.value.query
+            viewModelScope.launch { recordSearch(query) }
+        }
     }
 
     fun closeSeries() {
@@ -329,7 +333,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         viewModelScope.launch(libraryDispatcher) {
             app.library.toggle(series)
             val saved = app.library.canonicalAll()
-            mutableState.update { it.copy(library = saved) }
+            mutableState.update { it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved)) }
         }
     }
 
@@ -337,7 +341,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         viewModelScope.launch(libraryDispatcher) {
             app.library.update(series)
             val saved = app.library.canonicalAll()
-            mutableState.update { it.copy(library = saved) }
+            mutableState.update { it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved)) }
         }
     }
 

@@ -96,9 +96,15 @@ internal fun WikiToonsApp(
             AnimatedContent(
                 targetState = route,
                 transitionSpec = {
-                    val direction = navigationDirection(initialState, targetState)
-                    (fadeIn(tween(220)) + slideInHorizontally(tween(220)) { direction * it / 3 }) togetherWith
-                        (fadeOut(tween(160)) + slideOutHorizontally(tween(160)) { -direction * it / 4 })
+                    val lightweight = initialState is AppRoute.Title || targetState is AppRoute.Title ||
+                        initialState is AppRoute.Reader || targetState is AppRoute.Reader
+                    if (lightweight) {
+                        fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                    } else {
+                        val direction = navigationDirection(initialState, targetState)
+                        (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { direction * it / 4 }) togetherWith
+                            (fadeOut(tween(150)) + slideOutHorizontally(tween(150)) { -direction * it / 5 })
+                    }
                 },
                 label = "destination",
             ) { destination ->
