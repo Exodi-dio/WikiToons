@@ -36,7 +36,7 @@ internal fun ReaderScrubber(
     modifier: Modifier = Modifier,
 ) {
     val maximumHeight = (LocalConfiguration.current.screenHeightDp.dp * 0.60f).coerceAtMost(600.dp)
-    val targetHeight = (96.dp + pageCount * 24.dp).coerceIn(180.dp, maximumHeight.coerceAtLeast(180.dp))
+    val targetHeight = (96 + pageCount * 24).dp.coerceIn(180.dp, maximumHeight.coerceAtLeast(180.dp))
     Surface(
         modifier = modifier.width(48.dp).height(targetHeight),
         shape = CircleShape,
