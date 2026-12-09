@@ -102,13 +102,13 @@ internal fun WikiToonsApp(
                     val lightweight = initialState is AppRoute.Title || targetState is AppRoute.Title ||
                         initialState is AppRoute.Reader || targetState is AppRoute.Reader
                     if (initialState is AppRoute.Main && targetState is AppRoute.Main) {
-                        fadeIn(tween(100)) togetherWith fadeOut(tween(80))
+                        fadeIn(tween(40)) togetherWith fadeOut(tween(30))
                     } else if (lightweight) {
-                        fadeIn(tween(90)) togetherWith fadeOut(tween(70))
+                        fadeIn(tween(40)) togetherWith fadeOut(tween(30))
                     } else {
                         val direction = navigationDirection(initialState, targetState)
-                        (fadeIn(tween(200)) + slideInHorizontally(tween(200)) { direction * it / 4 }) togetherWith
-                            (fadeOut(tween(150)) + slideOutHorizontally(tween(150)) { -direction * it / 5 })
+                        (fadeIn(tween(90)) + slideInHorizontally(tween(90)) { direction * it / 5 }) togetherWith
+                            (fadeOut(tween(70)) + slideOutHorizontally(tween(70)) { -direction * it / 6 })
                     }
                 },
                 label = "destination",
@@ -397,7 +397,7 @@ private fun AppBottomBar(
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
             .height(78.dp),
-        shape = RoundedCornerShape(26.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (darkTheme) Color(0xFF1B1B1B) else Color.White,
         border = if (darkTheme) null else BorderStroke(1.dp, Color(0xFFE4E4E4)),
         shadowElevation = 20.dp,
@@ -415,7 +415,7 @@ private fun AppBottomBar(
                     .offset { IntOffset((segmentWidthPx * selection).roundToInt(), 0) }
                     .width(segmentWidth)
                     .height(66.dp),
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = if (darkTheme) Color.White else Color(0xFF171717),
             ) {}
             Row(modifier = Modifier.fillMaxSize()) {
@@ -434,7 +434,7 @@ private fun AppBottomBar(
                         modifier = Modifier
                             .weight(1f)
                             .height(66.dp)
-                            .clip(RoundedCornerShape(20.dp))
+                            .clip(RoundedCornerShape(16.dp))
                             .clickable { onSelected(tab) },
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,

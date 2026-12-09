@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -102,7 +101,6 @@ internal fun ReaderScreen(
         mutableIntStateOf(if (position?.chapterKey == chapter.readingKey) position.page else request.initialPage)
     }
     var controlsVisible by rememberSaveable { mutableStateOf(false) }
-    var scrubbing by remember { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
     val focusRequester = remember { FocusRequester() }
     val view = LocalView.current
@@ -156,7 +154,7 @@ internal fun ReaderScreen(
     }
 
     LaunchedEffect(chapter.readingKey, currentPage, pages.size) {
-        if (pages.isNotEmpty() && !scrubbing) onPosition(chapter, currentPage, pages.size)
+        if (pages.isNotEmpty()) onPosition(chapter, currentPage, pages.size)
     }
 
     LaunchedEffect(pages, currentPage, settings.preloadPages) {
@@ -290,7 +288,7 @@ internal fun ReaderScreen(
                     LaunchedEffect(pagerState.currentPage) { currentPage = pagerState.currentPage }
                     LaunchedEffect(currentPage) {
                         if (pagerState.currentPage != currentPage) {
-                            if (settings.transitions && !scrubbing) {
+                            if (settings.transitions) {
                                 pagerState.animateScrollToPage(currentPage)
                             } else {
                                 pagerState.scrollToPage(currentPage)
@@ -324,7 +322,7 @@ internal fun ReaderScreen(
                     LaunchedEffect(pagerState.currentPage) { currentPage = pagerState.currentPage }
                     LaunchedEffect(currentPage) {
                         if (pagerState.currentPage != currentPage) {
-                            if (settings.transitions && !scrubbing) {
+                            if (settings.transitions) {
                                 pagerState.animateScrollToPage(currentPage)
                             } else {
                                 pagerState.scrollToPage(currentPage)
@@ -376,7 +374,7 @@ internal fun ReaderScreen(
         }
 
         AnimatedVisibility(
-            visible = controlsVisible || (settings.showPageNumber && pages.isNotEmpty()),
+            visible = controlsVisible,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
@@ -390,19 +388,6 @@ internal fun ReaderScreen(
                 background = background,
                 onPrevious = { if (chapterIndex > 0) openChapter(request.chapters[chapterIndex - 1]) },
                 onNext = { if (chapterIndex < request.chapters.lastIndex) openChapter(request.chapters[chapterIndex + 1]) },
-            )
-        }
-        if (pages.size > 1 && (controlsVisible || settings.showPageNumber)) {
-            ReaderScrubber(
-                page = currentPage,
-                pageCount = pages.size,
-                onPage = { currentPage = it.coerceIn(pages.indices) },
-                onScrubbingChanged = { scrubbing = it },
-                contentColor = contentColor,
-                background = background,
-                modifier = Modifier.align(
-                    if (settings.leftHandedScrubber) Alignment.CenterStart else Alignment.CenterEnd,
-                ).padding(horizontal = 8.dp),
             )
         }
     }
@@ -515,7 +500,7 @@ private fun ChapterTransitionCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(16.dp),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = Color(0xFF242424),
         contentColor = Color.White,
     ) {
@@ -573,22 +558,22 @@ private fun ReaderBottomBar(
     onNext: () -> Unit,
 ) {
     Surface(modifier = Modifier.fillMaxWidth(), color = background.copy(alpha = 0.94f), contentColor = contentColor) {
-        Row(
-            modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IconButton(onClick = onPrevious, enabled = hasPrevious) {
+        Box(modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp, vertical = 10.dp)) {
+            IconButton(onClick = onPrevious, enabled = hasPrevious, modifier = Modifier.align(Alignment.CenterStart)) {
                 Icon(Icons.Rounded.ArrowBackIosNew, contentDescription = "Previous chapter")
             }
-            Surface(shape = CircleShape, color = contentColor.copy(alpha = 0.10f)) {
+            Surface(
+                modifier = Modifier.align(Alignment.Center),
+                shape = CircleShape,
+                color = contentColor.copy(alpha = 0.10f),
+            ) {
                 Text(
                     "$page / $pageCount",
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp),
                     style = MaterialTheme.typography.labelLarge,
                 )
             }
-            Spacer(modifier = Modifier.weight(1f))
-            IconButton(onClick = onNext, enabled = hasNext) {
+            IconButton(onClick = onNext, enabled = hasNext, modifier = Modifier.align(Alignment.CenterEnd)) {
                 Icon(Icons.Rounded.ArrowForwardIos, contentDescription = "Next chapter")
             }
         }

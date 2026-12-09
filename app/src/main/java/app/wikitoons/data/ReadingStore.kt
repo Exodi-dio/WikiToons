@@ -35,7 +35,6 @@ internal data class ReaderSettings(
     val doubleTapZoom: Boolean = true,
     val transitions: Boolean = true,
     val invertTaps: Boolean = false,
-    val leftHandedScrubber: Boolean = false,
     val showPageNumber: Boolean = true,
     val preloadPages: Int = 3,
 )
@@ -172,7 +171,6 @@ internal class ReadingStore(context: Context) {
         doubleTapZoom = preferences.getBoolean("double_tap_zoom", true),
         transitions = preferences.getBoolean("transitions", true),
         invertTaps = preferences.getBoolean("invert_taps", false),
-        leftHandedScrubber = preferences.getBoolean("left_handed_scrubber", false),
         showPageNumber = preferences.getBoolean("show_page_number", true),
         preloadPages = preferences.getInt("preload_pages", 3).coerceIn(0, 5),
     )
@@ -187,7 +185,6 @@ internal class ReadingStore(context: Context) {
             .putBoolean("double_tap_zoom", settings.doubleTapZoom)
             .putBoolean("transitions", settings.transitions)
             .putBoolean("invert_taps", settings.invertTaps)
-            .putBoolean("left_handed_scrubber", settings.leftHandedScrubber)
             .putBoolean("show_page_number", settings.showPageNumber)
             .putInt("preload_pages", settings.preloadPages)
             .apply()

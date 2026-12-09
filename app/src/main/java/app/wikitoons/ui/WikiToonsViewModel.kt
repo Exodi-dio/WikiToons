@@ -424,6 +424,12 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
                         }.flatMap { it.await() }
                     }
                 }.sortedByDescending { it.chapter.publishedAt }.take(100)
+                val previousKeys = mutableState.value.chapterUpdates.mapTo(HashSet()) {
+                    "${it.series.id}:${it.chapter.readingKey}"
+                }
+                if (previousKeys.isNotEmpty()) {
+                    app.notifications.newChapters(updates.filter { "${it.series.id}:${it.chapter.readingKey}" !in previousKeys })
+                }
                 app.chapterUpdates.save(updates)
                 mutableState.update {
                     it.copy(

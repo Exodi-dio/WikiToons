@@ -51,7 +51,7 @@ internal fun AppFloatingDialog(
         }
         Surface(
             modifier = Modifier.padding(24.dp).fillMaxWidth().widthIn(max = 400.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             shadowElevation = 24.dp,
         ) {
@@ -78,8 +78,8 @@ internal fun DialogActionButton(
                 scaleX = scale
                 scaleY = scale
             }
-            .clip(RoundedCornerShape(14.dp)),
-        shape = RoundedCornerShape(14.dp),
+            .clip(RoundedCornerShape(10.dp)),
+        shape = RoundedCornerShape(10.dp),
         color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (emphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
         onClick = onClick,

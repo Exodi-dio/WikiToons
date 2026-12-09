@@ -207,7 +207,7 @@ private fun DownloadTitleCard(
     val progress = if (tasks.isEmpty()) 1f else tasks.map { it.progress }.average().toFloat()
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -291,7 +291,7 @@ private fun DownloadTitleCard(
 
 @Composable
 private fun AppUpdateDownloadCard(version: String?, progress: Float) {
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text("Downloading ${version ?: "update"}", style = MaterialTheme.typography.titleMedium)
             LinearProgressIndicator(
@@ -318,14 +318,14 @@ private fun UpdateCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth().alpha(if (read) 0.58f else 1f),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).clickable(onClick = onOpen).padding(10.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            ProviderCover(update.series, Modifier.width(70.dp).height(94.dp).clip(RoundedCornerShape(13.dp)))
+            ProviderCover(update.series, Modifier.width(70.dp).height(94.dp).clip(RoundedCornerShape(10.dp)))
             Column(modifier = Modifier.padding(start = 13.dp).weight(1f)) {
                 Text(update.series.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -367,7 +367,7 @@ private fun HistoryCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(16.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
@@ -376,7 +376,7 @@ private fun HistoryCard(
         ) {
             ProviderCover(
                 entry.series,
-                Modifier.width(70.dp).height(94.dp).clip(RoundedCornerShape(13.dp)).clickable(onClick = onOpenTitle),
+                Modifier.width(70.dp).height(94.dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpenTitle),
             )
             Column(modifier = Modifier.padding(start = 13.dp).weight(1f)) {
                 Text(entry.series.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)

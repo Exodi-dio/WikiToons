@@ -83,7 +83,7 @@ internal fun LibraryScreen(
                         onDismissRequest = { menuExpanded = false },
                         modifier = Modifier.width(216.dp),
                         offset = DpOffset(0.dp, 8.dp),
-                        shape = RoundedCornerShape(18.dp),
+                        shape = RoundedCornerShape(14.dp),
                         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                         shadowElevation = 14.dp,

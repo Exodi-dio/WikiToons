@@ -270,14 +270,7 @@ internal fun SettingsSectionScreen(
                             checked = state.readerSettings.invertTaps,
                             onCheckedChange = { value -> onReaderSettingsChange { it.copy(invertTaps = value) } },
                         )
-                        SettingsDivider()
-                        SettingsToggleRow(
-                            title = "Left-handed page scrubber",
-                            subtitle = "Place the reader scrubber on the left",
-                            icon = Icons.Rounded.MenuBook,
-                            checked = state.readerSettings.leftHandedScrubber,
-                            onCheckedChange = { value -> onReaderSettingsChange { it.copy(leftHandedScrubber = value) } },
-                        )
+
                     }
                 }
                 item { SettingsCaption("Performance") }
@@ -389,14 +382,14 @@ internal fun SettingsSectionScreen(
 private fun AboutIdentity() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surface) {
+            Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surface) {
                 Image(
                     painter = painterResource(
                         if (LocalAppDarkTheme.current) R.drawable.brand_glyph_white else R.drawable.brand_glyph_black,
@@ -445,7 +438,7 @@ private fun SettingsNote(text: String) {
 private fun SettingsGroup(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column { content() }

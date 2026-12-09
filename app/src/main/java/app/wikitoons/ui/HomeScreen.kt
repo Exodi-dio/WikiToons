@@ -197,7 +197,7 @@ private fun FeaturedCard(
 ) {
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(14.dp))
             .clickable(onClick = onOpen),
     ) {
         ProviderCover(series, Modifier.fillMaxSize())

@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.12
+        default: v0.1.0-alpha.13
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 12
+        default: WikiToons 0.1.0 Alpha 13
 
 permissions:
   contents: write
@@ -45,13 +45,13 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Sources, chapter transitions, and download queue update.
+            Notifications, navigation, and reader chrome refinement.
 
-            Restores the complete previous source portfolio and adds Weeb Central and MangaFire, with Asura and Flame remaining the primary Manhwa sources. Keeps the working API-driven Home and Search catalogs.
+            Adds progress and completion notifications for chapter/title downloads and notifications for newly detected Library chapters. Includes notification permission handling for supported Android versions and throttled progress updates.
 
-            Adds previous/next chapter preview cards and intentional overscroll transitions in continuous reading. The reader scrubber now uses responsive dotted rails, direct synchronization, and drag start/end handling to avoid position-write and animation feedback. Page preloading defaults to three pages.
+            Reduces card, dialog, and dock corner radii for a cleaner, sharper appearance. Main/title navigation uses near-instant 40 ms transitions, with loading still performed inside destination screens.
 
-            Adds Updates → Downloads with queued/downloading/paused/completed states, per-chapter cancellation, and three-dot Pause all/Resume/Cancel all menus. Title covers in Updates, History, and Downloads open the title page independently of Continue. Includes encrypted app-private downloads, reading history, bulk chapter actions, and updater version-order robustness.
+            Removes the reader scrubber. Reader controls are hidden by default and appear only when tapping the middle of the page. The page counter is centered between previous/next chapter controls. Chapter transitions, pausable downloads, reading history, and the restored source portfolio remain included.
 
             Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
           files: WikiToons-${{ inputs.tag }}-release.apk

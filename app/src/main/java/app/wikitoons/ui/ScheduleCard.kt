@@ -46,7 +46,7 @@ internal fun ScheduleCard(schedule: ChapterSchedule, modifier: Modifier = Modifi
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(modifier = Modifier.padding(17.dp)) {
@@ -132,7 +132,7 @@ private fun CountdownUnit(
     modifier: Modifier = Modifier,
 ) {
     val dark = LocalAppDarkTheme.current
-    Surface(shape = RoundedCornerShape(14.dp), color = palette.container(dark), modifier = modifier) {
+    Surface(shape = RoundedCornerShape(10.dp), color = palette.container(dark), modifier = modifier) {
         Column(
             modifier = Modifier.padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,

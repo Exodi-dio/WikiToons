@@ -290,12 +290,12 @@ internal fun SeriesCard(
     showSave: Boolean = false,
     rank: Int? = null,
 ) {
-    Column(modifier = modifier.clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen)) {
+    Column(modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.72f)
-                .clip(RoundedCornerShape(16.dp)),
+                .clip(RoundedCornerShape(12.dp)),
         ) {
             ProviderCover(series, Modifier.fillMaxSize())
             if (rank != null) {
@@ -336,7 +336,7 @@ internal fun RankBadge(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = if (onCover) Color.Black.copy(alpha = 0.68f) else MaterialTheme.colorScheme.primary,
         contentColor = if (onCover) Color.White else MaterialTheme.colorScheme.onPrimary,
     ) {
@@ -379,8 +379,8 @@ internal fun SearchResultCard(
     onToggleSave: () -> Unit,
 ) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen),
-        shape = RoundedCornerShape(16.dp),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
@@ -432,7 +432,7 @@ internal fun LoadingState(label: String) {
 @Composable
 internal fun ErrorCard(message: String, onRetry: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),

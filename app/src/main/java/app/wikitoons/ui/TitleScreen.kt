@@ -448,7 +448,7 @@ private fun TitleHero(
         modifier = Modifier
             .fillMaxWidth()
             .height(360.dp)
-            .clip(RoundedCornerShape(bottomStart = 24.dp, bottomEnd = 24.dp)),
+            .clip(RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)),
     ) {
         ProviderCover(
             series,
@@ -497,13 +497,13 @@ private fun TitleHero(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, Color.White.copy(alpha = 0.24f)),
                 shadowElevation = 12.dp,
             ) {
                 ProviderCover(
                     series,
-                    Modifier.width(122.dp).height(170.dp).clip(RoundedCornerShape(16.dp)),
+                    Modifier.width(122.dp).height(170.dp).clip(RoundedCornerShape(12.dp)),
                     highResolution = true,
                 )
             }
@@ -606,7 +606,7 @@ private fun ChapterCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth().alpha(if (read) 0.55f else 1f),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
         border = BorderStroke(
             if (selected) 2.dp else 1.dp,

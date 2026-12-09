@@ -32,12 +32,14 @@ internal data class DownloadItem(
 
 internal class DownloadSupervisor(
     private val reader: ReaderRepository,
+    private val notifications: AppNotifications,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO.limitedParallelism(2))
     private val mutableTasks = MutableStateFlow<List<DownloadItem>>(emptyList())
     val tasks = mutableTasks.asStateFlow()
     private val jobs = mutableMapOf<String, Job>()
     private val paused = mutableSetOf<String>()
+    private val notified = mutableSetOf<String>()
 
     @Synchronized
     fun enqueue(series: Series, chapters: Collection<Chapter>) {
@@ -47,6 +49,9 @@ internal class DownloadSupervisor(
             "${series.id}:${chapter.readingKey}" !in existing && !reader.isDownloaded(series, chapter)
         }.map { DownloadItem(series, it, 0f, DownloadStatus.QUEUED) }
         if (additions.isNotEmpty()) mutableTasks.value = mutableTasks.value + additions
+        if (additions.isNotEmpty() && notified.add(series.id)) {
+            notifications.downloadStarted(series, additions.size)
+        }
         if (mutableTasks.value.any { it.series.id == series.id && it.status != DownloadStatus.COMPLETED }) {
             startTitle(series)
         }
@@ -56,6 +61,7 @@ internal class DownloadSupervisor(
     fun pause(seriesId: String) {
         paused += seriesId
         jobs.remove(seriesId)?.cancel()
+        notifications.downloadStopped(seriesId)
         mutableTasks.value = mutableTasks.value.map { item ->
             if (item.series.id == seriesId && item.status != DownloadStatus.COMPLETED) {
                 item.copy(status = DownloadStatus.PAUSED)
@@ -81,6 +87,7 @@ internal class DownloadSupervisor(
     @Synchronized
     fun cancel(seriesId: String) {
         jobs.remove(seriesId)?.cancel()
+        notifications.downloadStopped(seriesId)
         mutableTasks.value = mutableTasks.value.filterNot { it.series.id == seriesId && it.status != DownloadStatus.COMPLETED }
         paused -= seriesId
     }
@@ -122,6 +129,12 @@ internal class DownloadSupervisor(
                             update(next.key) { item -> item.copy(progress = progress, status = DownloadStatus.DOWNLOADING) }
                         }
                         update(next.key) { it.copy(progress = 1f, status = DownloadStatus.COMPLETED) }
+                        val titleTasks = mutableTasks.value.filter { it.series.id == series.id }
+                        notifications.downloadProgress(
+                            titleTasks.first().series,
+                            titleTasks.count { it.status == DownloadStatus.COMPLETED },
+                            titleTasks.size,
+                        )
                     } catch (error: CancellationException) {
                         update(next.key) { it.copy(status = DownloadStatus.PAUSED) }
                         break
@@ -130,6 +143,11 @@ internal class DownloadSupervisor(
                     }
                 }
             } finally {
+                val titleTasks = mutableTasks.value.filter { it.series.id == series.id }
+                if (titleTasks.isNotEmpty() && titleTasks.all { it.status == DownloadStatus.COMPLETED }) {
+                    notifications.downloadComplete(series, titleTasks.size)
+                    notified -= series.id
+                }
                 jobs.remove(series.id)
             }
         }

@@ -9,6 +9,7 @@ import app.wikitoons.core.metadata.MangaDexClient
 import app.wikitoons.core.metadata.MangaUpdatesClient
 import app.wikitoons.core.provider.ProviderGateway
 import app.wikitoons.core.resolve.SeriesResolver
+import app.wikitoons.data.AppNotifications
 import app.wikitoons.data.AvailabilityStore
 import app.wikitoons.data.ChapterUpdatesStore
 import app.wikitoons.data.DownloadSupervisor
@@ -50,6 +51,8 @@ class WikiToonsApplication : Application() {
         private set
     internal lateinit var downloads: DownloadSupervisor
         private set
+    internal lateinit var notifications: AppNotifications
+        private set
     internal lateinit var chapterUpdates: ChapterUpdatesStore
         private set
 
@@ -72,7 +75,8 @@ class WikiToonsApplication : Application() {
         reading = ReadingStore(this)
         chapterUpdates = ChapterUpdatesStore(this)
         reader = ReaderRepository(this, gateways, resolver, httpClient, loaderContext)
-        downloads = DownloadSupervisor(reader)
+        downloads = DownloadSupervisor(reader, notifications)
+        notifications = AppNotifications(this)
         editions = EditionCoordinator(gateways, resolver, cache = cache)
         catalog = CatalogEngine(
             MangaDexClient(httpClient),
