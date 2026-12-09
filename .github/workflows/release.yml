@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.13
+        default: v0.1.0-alpha.14
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 13
+        default: WikiToons 0.1.0 Alpha 14
 
 permissions:
   contents: write
@@ -45,13 +45,11 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Notifications, navigation, and reader chrome refinement.
+            Startup crash hotfix.
 
-            Adds progress and completion notifications for chapter/title downloads and notifications for newly detected Library chapters. Includes notification permission handling for supported Android versions and throttled progress updates.
+            Alpha 14 fixes the notification initialization order that caused Alpha 13 to crash in Application.onCreate before the splash screen. Notifications are now initialized before the download supervisor uses them.
 
-            Reduces card, dialog, and dock corner radii for a cleaner, sharper appearance. Main/title navigation uses near-instant 40 ms transitions, with loading still performed inside destination screens.
-
-            Removes the reader scrubber. Reader controls are hidden by default and appear only when tapping the middle of the page. The page counter is centered between previous/next chapter controls. Chapter transitions, pausable downloads, reading history, and the restored source portfolio remain included.
+            Includes Alpha 13: download progress/completion notifications, new-chapter notifications, smaller corner radii, near-instant navigation, no reader scrubber, reader controls hidden until a center tap, a centered page counter, chapter transitions, pausable downloads, reading history, and the restored source portfolio.
 
             Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
           files: WikiToons-${{ inputs.tag }}-release.apk

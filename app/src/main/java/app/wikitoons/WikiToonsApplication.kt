@@ -75,8 +75,8 @@ class WikiToonsApplication : Application() {
         reading = ReadingStore(this)
         chapterUpdates = ChapterUpdatesStore(this)
         reader = ReaderRepository(this, gateways, resolver, httpClient, loaderContext)
-        downloads = DownloadSupervisor(reader, notifications)
         notifications = AppNotifications(this)
+        downloads = DownloadSupervisor(reader, notifications)
         editions = EditionCoordinator(gateways, resolver, cache = cache)
         catalog = CatalogEngine(
             MangaDexClient(httpClient),
