@@ -71,8 +71,8 @@ internal class AppNotifications(context: Context) {
         manager.notify(downloadId(series), notification)
     }
 
-    fun downloadStopped(series: Series) {
-        manager.cancel(downloadId(series))
+    fun downloadStopped(seriesId: String) {
+        manager.cancel(seriesId.hashCode())
     }
 
     fun newChapters(updates: List<ChapterUpdate>) {
