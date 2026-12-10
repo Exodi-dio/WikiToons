@@ -22,8 +22,8 @@ class ChapterCoordinatorTest {
     }
 
     @Test
-    fun `falls back when preferred source is incomplete`() {
-        val preferred = provider("ASURASCANS", 7)
+    fun `largest unique chapter set wins even when preference is close`() {
+        val preferred = provider("ASURASCANS", 9)
         val alternative = provider("FLAMECOMICS", 10)
         val selected = coordinator.select("ASURASCANS", listOf(preferred, alternative))!!
         assertEquals("FLAMECOMICS", selected.providerId)
@@ -32,17 +32,27 @@ class ChapterCoordinatorTest {
     }
 
     @Test
-    fun `fills gaps without repeating preferred chapters`() {
+    fun `merged chapters do not repeat releases from the winning source`() {
         val preferred = provider("ASURASCANS", 8)
-        val fallback = provider(
-            id = "FLAMECOMICS",
-            count = 10,
-        )
+        val fallback = provider(id = "FLAMECOMICS", count = 10)
         val selected = coordinator.select("ASURASCANS", listOf(preferred, fallback))!!
 
-        assertEquals("ASURASCANS", selected.providerId)
+        assertEquals("FLAMECOMICS", selected.providerId)
         assertEquals(10, selected.chapters.size)
-        assertEquals(10, selected.chapters.map { it.number }.distinct().size)
+        assertEquals(10, selected.chapters.map { it.readingKey }.distinct().size)
+    }
+
+    @Test
+    fun `duplicates inside a provider do not inflate its coverage`() {
+        val duplicated = provider("WEBTOONS_EN", 4).let { source ->
+            source.copy(chapters = source.chapters + source.chapters)
+        }
+        val unique = provider("ASURASCANS", 5)
+
+        val selected = coordinator.select("WEBTOONS_EN", listOf(duplicated, unique))!!
+
+        assertEquals("ASURASCANS", selected.providerId)
+        assertEquals(5, selected.chapters.size)
     }
 
     @Test

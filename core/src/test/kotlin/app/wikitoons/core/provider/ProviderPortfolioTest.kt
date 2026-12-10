@@ -41,10 +41,10 @@ class ProviderPortfolioTest {
     }
 
     @Test
-    fun `asura and flame lead manhwa resolution`() {
+    fun `webtoon specialists lead manhwa resolution in the requested order`() {
         val manhwa = Series(id = "manhwa", title = "Manhwa", kind = SeriesKind.MANHWA)
         val priorities = ProviderPortfolio.all.filter { it.supports(manhwa) }.sortedByDescending { it.priorityFor(manhwa) }
 
-        assertEquals(listOf("ASURASCANS", "FLAMECOMICS"), priorities.take(2).map { it.id })
+        assertEquals(listOf("WEBTOONS_EN", "ASURASCANS", "FLAMECOMICS", "WEEBCENTRAL"), priorities.take(4).map { it.id })
     }
 }

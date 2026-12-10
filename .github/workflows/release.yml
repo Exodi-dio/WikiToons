@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.15
+        default: v0.1.0-alpha.16
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 15
+        default: WikiToons 0.1.0 Alpha 16
 
 permissions:
   contents: write
@@ -47,15 +47,13 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Modern monochrome redesign, reading statistics, and reliability upgrade.
+            Home discovery, source coverage, and visual refinement.
 
-            Introduces an Inter-based visual system, sharper softly rounded surfaces, outlined controls, bounded press glow, a floating capsule navigation dock, cleaner lists and reader chrome, and neutral styling throughout light and dark themes.
+            Rebuilds Home around Continue Reading, Webtoon Spotlight, mood shortcuts, personalized seed-title recommendations, Trending, New & Noteworthy, Manhua discoveries, and a deduplicated Explore grid. Recommendations now account for library genres, format, creators, ratings, popularity, and reading affinity. General Home remains free of manga-only feed mixing.
 
-            Adds accurate active-reading time, unique page and completed-chapter tracking, daily streaks, seven-day activity, per-title statistics, reading progress, custom Library collections, sorting, and optional per-title reader settings.
+            Adds direct mainstream discovery from WEBTOONS_EN, ASURASCANS, FLAMECOMICS, and WEEBCENTRAL, with fresh catalog caching. Chapter resolution now checks every eligible source with bounded concurrency, normalizes and deduplicates each provider's chapters, selects the largest unique chapter set, and uses Webtoon, Asura, Flame Comics, Weeb Central, then remaining sources as the priority order for equivalent coverage.
 
-            Adds persistent WorkManager downloads with pause/resume/cancel, bounded retries, failure states, partial-download recovery, unmetered-network rules, storage management, and encrypted app-private packages. Background Library chapter checks include per-title notification baselines and battery/network constraints.
-
-            Adds versioned backup/restore for Library, history, bookmarks, positions, settings, collections and statistics while excluding downloaded packages and keys. APK updates now require SHA-256 verification before installation. Includes reader page-index fixes, distinct special-chapter keys, paged chapter transitions, and zoom/pan improvements.
+            Applies a restrained 2D-neumorphic visual pass with subtle elevation, layered charcoal dark surfaces, rectangular softly rounded controls, no circular buttons or pills, and a black navigation dock with an inset labeled active tab. Preserves Inter, reading statistics, collections, persistent downloads, backup/restore, background updates, and verified in-app upgrades.
 
             Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
           files: |

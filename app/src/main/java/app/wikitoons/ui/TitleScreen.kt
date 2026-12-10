@@ -24,7 +24,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -208,7 +207,7 @@ internal fun TitleScreen(
                 Button(
                     onClick = { onOpenChapter(orderedChapters, resumeChapter ?: orderedChapters.first()) },
                     modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 18.dp, top = 16.dp),
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.small,
                 ) {
                     Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(20.dp))
                     Text(
@@ -235,7 +234,7 @@ internal fun TitleScreen(
                         if (expanded) "Less" else "More",
                         modifier = Modifier
                             .padding(top = 8.dp)
-                            .clip(CircleShape)
+                            .clip(MaterialTheme.shapes.small)
                             .clickable { expanded = !expanded }
                             .padding(horizontal = 2.dp, vertical = 3.dp),
                         style = MaterialTheme.typography.labelLarge,
@@ -472,7 +471,7 @@ private fun TitleHero(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Surface(
-                shape = CircleShape,
+                shape = MaterialTheme.shapes.small,
                 color = Color.Black.copy(alpha = 0.26f),
                 contentColor = Color.White,
             ) {
@@ -685,7 +684,7 @@ private fun DownloadControl(
     val contentColor = if (onCover) Color.White else MaterialTheme.colorScheme.primary
     Surface(
         modifier = modifier.size(40.dp),
-        shape = CircleShape,
+        shape = MaterialTheme.shapes.small,
         color = if (onCover) Color.Black.copy(alpha = 0.48f) else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = contentColor,
     ) {

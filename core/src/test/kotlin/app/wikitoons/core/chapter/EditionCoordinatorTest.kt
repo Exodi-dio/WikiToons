@@ -30,6 +30,26 @@ class EditionCoordinatorTest {
         assertEquals(12, result.selection?.chapters?.size)
         assertTrue(currentTime < 1_000)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun `every eligible source is checked before choosing the largest unique edition`() = runTest {
+        val gateways = listOf(
+            FakeGateway("WEBTOONS_EN", 4),
+            FakeGateway("ASURASCANS", 8),
+            FakeGateway("FLAMECOMICS", 10),
+            FakeGateway("WEEBCENTRAL", 11),
+            FakeGateway("VORTEXSCANS", 12),
+        )
+        val coordinator = EditionCoordinator(gateways, SeriesResolver(gateways))
+
+        val result = coordinator.load(Series(id = "coverage", title = "Exact Title"))
+
+        assertEquals("VORTEXSCANS", result.selection?.providerId)
+        assertEquals(12, result.selection?.chapters?.size)
+        assertEquals(5, result.mappingsFound)
+        assertTrue(currentTime >= 1_000)
+    }
 }
 
 private class FakeGateway(

@@ -14,6 +14,7 @@ class CatalogEngine(
     private val mangaUpdates: MetadataProvider,
     private val aniList: MetadataProvider,
     private val cache: CatalogCache? = null,
+    private val providerDiscovery: DiscoveryProvider? = null,
 ) {
     private val enrichmentCache = ConcurrentHashMap<String, Series>()
     private val metadataCache = ConcurrentHashMap<String, Series>()
@@ -22,8 +23,11 @@ class CatalogEngine(
         cache?.popular(includeAdult, POPULAR_CACHE_MS)?.takeIf { it.isNotEmpty() }?.let { cached ->
             return cached
         }
-        val results = CatalogDeduplicator.deduplicate((mangaDex as? DiscoveryProvider)?.popular(includeAdult).orEmpty())
-            .mapIndexed { index, series -> series.copy(rank = index + 1) }
+        val results = coroutineScope {
+            val metadata = async { (mangaDex as? DiscoveryProvider)?.popular(includeAdult).orEmpty() }
+            val discovered = async { safeProviderPopular(includeAdult) }
+            CatalogDeduplicator.deduplicate(metadata.await() + discovered.await())
+        }.mapIndexed { index, series -> series.copy(rank = index + 1) }
         cache?.savePopular(includeAdult, results)
         return results
     }
@@ -99,6 +103,16 @@ class CatalogEngine(
         enrichmentCache[series.id] = result
         cache?.saveEnrichment(enrichmentKey(series), result)
         return result
+    }
+
+    private suspend fun safeProviderPopular(includeAdult: Boolean): List<Series> {
+        return try {
+            providerDiscovery?.popular(includeAdult).orEmpty()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            emptyList()
+        }
     }
 
     private suspend fun safeSearch(provider: MetadataProvider, query: String, includeAdult: Boolean): List<Series> {

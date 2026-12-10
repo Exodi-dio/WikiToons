@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -309,7 +308,11 @@ private fun MainTabScreen(
             state = state,
             onOpen = viewModel::openSeries,
             onToggleSave = viewModel::toggleSaved,
+            onContinue = { entry ->
+                viewModel.openReader(entry.series, listOf(entry.chapter), entry.chapter, entry.page)
+            },
             onSearch = { viewModel.selectTab(AppTab.SEARCH) },
+            onCategory = viewModel::selectCategory,
             onRetry = viewModel::refreshHome,
         )
         AppTab.SEARCH -> SearchScreen(
@@ -439,56 +442,62 @@ private fun AppBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
-            .height(68.dp),
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 4.dp,
+            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
+            .height(70.dp),
+        shape = RoundedCornerShape(22.dp),
+        color = Color(0xFF0B0B0B),
+        border = BorderStroke(1.dp, Color(0xFF272727)),
+        shadowElevation = 8.dp,
     ) {
         Row(modifier = Modifier.fillMaxSize().padding(6.dp)) {
             AppTab.entries.forEach { tab ->
                 val isSelected = tab == selected
                 val interactionSource = remember(tab) { MutableInteractionSource() }
                 val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
+                    targetValue = if (isSelected) Color(0xFFF0F0F0) else Color(0xFF929292),
                     label = "dock content",
                 )
-                Column(
+                Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .height(56.dp)
-                        .pressGlow(interactionSource, CircleShape)
+                        .height(58.dp)
+                        .pressGlow(interactionSource, RoundedCornerShape(14.dp), Color.White)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = null,
                             role = Role.Tab,
                         ) { onSelected(tab) }
                         .semantics { this.selected = isSelected },
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (isSelected) Color(0xFF292929) else Color.Transparent,
                 ) {
-                    Icon(
-                        imageVector = when (tab) {
-                            AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
-                            AppTab.SEARCH -> Icons.Outlined.Search
-                            AppTab.UPDATES -> if (isSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications
-                            AppTab.LIBRARY -> if (isSelected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
-                            AppTab.SETTINGS -> if (isSelected) Icons.Filled.Settings else Icons.Outlined.Settings
-                        },
-                        contentDescription = tab.label,
-                        modifier = Modifier.size(23.dp),
-                        tint = contentColor,
-                    )
-                    Surface(
-                        modifier = Modifier.padding(top = 5.dp).width(18.dp).height(2.dp),
-                        shape = CircleShape,
-                        color = contentColor.copy(alpha = if (isSelected) 1f else 0f),
-                    ) {}
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(
+                            imageVector = when (tab) {
+                                AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
+                                AppTab.SEARCH -> Icons.Outlined.Search
+                                AppTab.UPDATES -> if (isSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications
+                                AppTab.LIBRARY -> if (isSelected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+                                AppTab.SETTINGS -> if (isSelected) Icons.Filled.Settings else Icons.Outlined.Settings
+                            },
+                            contentDescription = tab.label,
+                            modifier = Modifier.size(20.dp),
+                            tint = contentColor,
+                        )
+                        if (isSelected) {
+                            Text(
+                                tab.label,
+                                modifier = Modifier.padding(start = 5.dp),
+                                color = contentColor,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
         }

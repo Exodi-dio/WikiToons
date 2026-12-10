@@ -77,6 +77,17 @@ class CatalogSelectionsTest {
     }
 
     @Test
+    fun `seed recommendations prefer reading affinity over raw popularity`() {
+        val seed = action.copy(kind = SeriesKind.MANHWA, authors = setOf("Author"))
+        val related = action.copy(id = "related", kind = SeriesKind.MANHWA, popularity = 10)
+        val popular = romance.copy(id = "popular", kind = SeriesKind.MANHWA, popularity = 1_000_000)
+
+        val recommended = recommendationsAbout(listOf(popular, related, seed), seed, listOf(seed))
+
+        assertEquals(listOf(related), recommended)
+    }
+
+    @Test
     fun `recommendations prefer a genre shared with the library`() {
         val feed = listOf(action, romance, fantasy)
         val saved = Series(id = "saved", title = "Saved", genres = setOf("Romance"))

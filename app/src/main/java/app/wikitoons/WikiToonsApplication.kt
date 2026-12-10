@@ -7,6 +7,7 @@ import app.wikitoons.core.metadata.CatalogEngine
 import app.wikitoons.core.metadata.MangaBakaClient
 import app.wikitoons.core.metadata.MangaDexClient
 import app.wikitoons.core.metadata.MangaUpdatesClient
+import app.wikitoons.core.provider.ProviderDiscovery
 import app.wikitoons.core.provider.ProviderGateway
 import app.wikitoons.core.resolve.SeriesResolver
 import app.wikitoons.data.AppNotifications
@@ -102,6 +103,7 @@ class WikiToonsApplication : Application() {
             MangaUpdatesClient(httpClient),
             AniListClient(httpClient),
             cache,
+            ProviderDiscovery(gateways),
         )
         chapterRefresher = ChapterUpdateRefresher(catalog, editions, chapterUpdates, notifications)
         backgroundUpdates = BackgroundUpdateScheduler(this)

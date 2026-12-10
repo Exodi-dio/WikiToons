@@ -41,7 +41,7 @@ internal fun AppFloatingDialog(
             shape = MaterialTheme.shapes.medium,
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            shadowElevation = 0.dp,
+            shadowElevation = 2.dp,
         ) {
             Column(modifier = Modifier.padding(18.dp), content = content)
         }
@@ -60,7 +60,11 @@ internal fun DialogActionButton(
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(if (pressed) 0.97f else 1f, label = "dialog action")
     val shape = MaterialTheme.shapes.small
-    val contentColor = if (emphasized) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
+    val contentColor = if (emphasized && !LocalAppDarkTheme.current) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface
+    }
     Surface(
         modifier = modifier
             .fillMaxWidth()
@@ -70,7 +74,13 @@ internal fun DialogActionButton(
             }
             .pressGlow(interactionSource, shape, contentColor),
         shape = shape,
-        color = if (emphasized) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+        color = if (emphasized && !LocalAppDarkTheme.current) {
+            MaterialTheme.colorScheme.primary
+        } else if (emphasized) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        },
         contentColor = contentColor,
         onClick = onClick,
         interactionSource = interactionSource,

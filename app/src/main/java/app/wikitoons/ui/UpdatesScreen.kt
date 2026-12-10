@@ -18,7 +18,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -87,7 +86,7 @@ internal fun UpdatesScreen(
     ) {
         item {
             ScreenHeader("Updates") {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
                     IconButton(onClick = onRefresh, enabled = !state.updatesLoading) {
                         Icon(Icons.Rounded.Refresh, contentDescription = "Refresh chapter updates")
                     }

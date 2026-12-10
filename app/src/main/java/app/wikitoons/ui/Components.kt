@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.ArrowBack
@@ -48,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -111,7 +111,7 @@ private fun HeaderIconButton(
     ) {
         IconButton(
             onClick = onClick,
-            modifier = Modifier.size(42.dp),
+            modifier = Modifier.size(48.dp),
             interactionSource = interactionSource,
         ) {
             Icon(imageVector, contentDescription = contentDescription, modifier = Modifier.size(21.dp))
@@ -285,14 +285,16 @@ internal fun FilterPill(
     onClick: () -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val glowColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val shape = MaterialTheme.shapes.small
     Surface(
         modifier = modifier
             .animateContentSize()
-            .pressGlow(interactionSource, CircleShape, glowColor),
-        shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+            .pressGlow(interactionSource, shape, MaterialTheme.colorScheme.primary),
+        shape = shape,
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+        border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.outline) else null,
+        shadowElevation = 1.dp,
         onClick = onClick,
         interactionSource = interactionSource,
     ) {
@@ -354,21 +356,23 @@ internal fun SaveIconButton(
     val scale by animateFloatAsState(if (pressed) 0.90f else 1f, label = "save press")
     val container by animateColorAsState(
         targetValue = when {
-            saved -> MaterialTheme.colorScheme.primary
+            saved && onCover -> Color.Black.copy(alpha = 0.62f)
+            saved -> MaterialTheme.colorScheme.primaryContainer
             onCover -> Color.Black.copy(alpha = 0.48f)
             else -> MaterialTheme.colorScheme.surfaceVariant
         },
         label = "save icon container",
     )
     val content = when {
-        saved -> MaterialTheme.colorScheme.onPrimary
+        saved && onCover -> Color.White
+        saved -> MaterialTheme.colorScheme.primary
         onCover -> Color.White
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val shape = MaterialTheme.shapes.small
     Surface(
         modifier = modifier
-            .size(42.dp)
+            .size(48.dp)
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -378,7 +382,7 @@ internal fun SaveIconButton(
         color = container,
         contentColor = content,
     ) {
-        IconButton(onClick = onClick, modifier = Modifier.size(42.dp), interactionSource = interactionSource) {
+        IconButton(onClick = onClick, modifier = Modifier.size(48.dp), interactionSource = interactionSource) {
             Crossfade(targetState = saved, label = "save icon") { isSaved ->
                 Icon(
                     if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
@@ -415,6 +419,7 @@ internal fun SeriesCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.72f)
+                .shadow(2.dp, shape)
                 .clip(shape),
         ) {
             ProviderCover(series, Modifier.fillMaxSize())
@@ -505,6 +510,7 @@ internal fun SearchResultCard(
         shape = shape,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
         onClick = onOpen,
         interactionSource = interactionSource,
     ) {

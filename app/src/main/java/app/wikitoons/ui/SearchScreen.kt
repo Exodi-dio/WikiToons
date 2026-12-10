@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
@@ -110,7 +109,7 @@ internal fun SearchScreen(
 
         if (query.isNotEmpty()) {
             if (state.searchLoading && state.searchResults.isNotEmpty()) {
-                item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(CircleShape)) }
+                item { LinearProgressIndicator(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(2.dp))) }
             }
             if (query.length >= 2) {
                 if (state.searchError != null) {
@@ -155,7 +154,7 @@ internal fun SearchScreen(
                         icon = Icons.Rounded.LocalFireDepartment,
                         onClick = { onSelectQuery(series.title) },
                         trailing = {
-                            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
                                 IconButton(onClick = { onSelectQuery(series.title) }) {
                                     Icon(Icons.Rounded.NorthWest, contentDescription = "Search ${series.title}")
                                 }

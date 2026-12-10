@@ -33,7 +33,6 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerScope
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
@@ -703,7 +702,7 @@ private fun ReaderBottomBar(
             if (showPageNumber) {
                 Surface(
                     modifier = Modifier.align(Alignment.Center),
-                    shape = CircleShape,
+                    shape = MaterialTheme.shapes.small,
                     color = contentColor.copy(alpha = 0.10f),
                 ) {
                     Text(

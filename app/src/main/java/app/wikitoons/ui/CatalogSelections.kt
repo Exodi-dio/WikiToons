@@ -56,15 +56,41 @@ internal fun suggestionsFor(feed: List<Series>, series: Series): List<Series> {
 }
 
 internal fun recommendedForYou(feed: List<Series>, library: List<Series>): List<Series> {
-    val preferredGenres = library.flatMap { it.genres }
-        .groupingBy { it }
-        .eachCount()
-        .entries
-        .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-        .map { it.key }
-        .toSet()
+    val preferredGenres = library.flatMap { it.genres }.groupingBy { it }.eachCount()
     val saved = SavedWorkIndex(library)
     val candidates = feed.filterNot(saved::contains)
-    if (preferredGenres.isEmpty()) return candidates
-    return candidates.filter { item -> item.genres.any { it in preferredGenres } }.ifEmpty { candidates }
+    if (preferredGenres.isEmpty()) return candidates.sortedByDescending { discoveryScore(it, library) }
+    val related = candidates.filter { item -> item.genres.any(preferredGenres::containsKey) }
+    return if (related.isEmpty()) candidates else related.sortedByDescending { discoveryScore(it, library) }
+}
+
+internal fun recommendationsAbout(feed: List<Series>, seed: Series, library: List<Series>): List<Series> {
+    val saved = SavedWorkIndex(library + seed)
+    return feed.filterNot(saved::contains)
+        .filter { candidate ->
+            if (seed.kind == SeriesKind.MANGA) candidate.kind == SeriesKind.MANGA else candidate.kind != SeriesKind.MANGA
+        }
+        .map { candidate -> candidate to affinityScore(candidate, seed) }
+        .filter { it.second > 0 }
+        .sortedByDescending { it.second }
+        .map { it.first }
+        .distinctBy { it.id }
+}
+
+private fun discoveryScore(candidate: Series, library: List<Series>): Int {
+    val genreScore = library.flatMap { it.genres }.groupingBy { it }.eachCount().entries.sumOf { (genre, count) ->
+        if (candidate.genres.any { it.equals(genre, ignoreCase = true) }) count * 5 else 0
+    }
+    val kindScore = if (library.any { it.kind == candidate.kind }) 3 else 0
+    val creatorScore = if ((library.flatMap { it.authors + it.artists }.toSet() intersect (candidate.authors + candidate.artists)).isNotEmpty()) 3 else 0
+    val ratingScore = (candidate.score?.tenPoint?.toInt() ?: 6) / 2
+    return genreScore + kindScore + creatorScore + ratingScore + if (candidate.popularity != null) 1 else 0
+}
+
+private fun affinityScore(candidate: Series, seed: Series): Int {
+    val sharedGenres = (candidate.genres intersect seed.genres).size
+    val sharedCreators = ((candidate.authors + candidate.artists) intersect (seed.authors + seed.artists)).size
+    val sameKind = if (candidate.kind == seed.kind) 4 else 0
+    val rating = (candidate.score?.tenPoint?.toInt() ?: 6) / 3
+    return sharedGenres * 6 + sharedCreators * 4 + sameKind + rating
 }

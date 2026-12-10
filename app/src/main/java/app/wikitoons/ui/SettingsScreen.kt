@@ -23,7 +23,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Backup
@@ -526,7 +525,7 @@ internal fun SettingsSectionScreen(
                     Button(
                         onClick = { openLink(context, "https://github.com/Exodi-dio/WikiToons/blob/main/LICENSE") },
                         modifier = Modifier.fillMaxWidth(),
-                        shape = CircleShape,
+                        shape = MaterialTheme.shapes.small,
                     ) {
                         Text("View GPL-3.0 license", style = MaterialTheme.typography.labelLarge)
                     }
@@ -599,6 +598,7 @@ private fun SettingsGroup(content: @Composable () -> Unit) {
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
     ) {
         Column { content() }
     }
@@ -722,7 +722,7 @@ private fun SettingsValueRow(title: String, value: String, icon: ImageVector) {
 
 @Composable
 private fun SettingsIcon(icon: ImageVector) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+    Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surface) {
         Icon(
             icon,
             contentDescription = null,

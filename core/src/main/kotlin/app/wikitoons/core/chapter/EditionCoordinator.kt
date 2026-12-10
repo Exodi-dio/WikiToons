@@ -2,7 +2,6 @@ package app.wikitoons.core.chapter
 
 import app.wikitoons.core.model.ChapterSelection
 import app.wikitoons.core.model.ProviderChapters
-import app.wikitoons.core.model.ProviderMapping
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.provider.ProviderGateway
 import app.wikitoons.core.provider.ProviderPortfolio
@@ -14,7 +13,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withTimeoutOrNull
 import java.time.Instant
 import java.util.concurrent.ConcurrentHashMap
@@ -35,33 +36,28 @@ class EditionCoordinator(
     private val locks = ConcurrentHashMap<String, Mutex>()
 
     suspend fun load(series: Series): EditionResult = locks.getOrPut(series.id) { Mutex() }.withLock {
-        cache?.readEdition("pipeline-v5:${series.id}", EDITION_CACHE_MS)?.let { return@withLock it }
+        cache?.readEdition("pipeline-v6:${series.id}", EDITION_CACHE_MS)?.let { return@withLock it }
 
         val cachedMappings = resolver.cachedMappings(series)
-        if (cachedMappings.isNotEmpty()) {
-            val cached = loadFromMappings(series, cachedMappings)
-            if (cached.selection != null) {
-                cache?.writeEdition("pipeline-v5:${series.id}", cached)
-                return@withLock cached
-            }
-        }
-
         val result = loadStreaming(series, forceRefresh = cachedMappings.isNotEmpty())
         if (result.selection != null || (result.mappingsFound == 0 && result.providerErrors.isEmpty())) {
-            cache?.writeEdition("pipeline-v5:${series.id}", result)
+            cache?.writeEdition("pipeline-v6:${series.id}", result)
         }
         result
     }
 
-    private suspend fun loadStreaming(series: Series, forceRefresh: Boolean): EditionResult {
+    private suspend fun loadStreaming(series: Series, forceRefresh: Boolean): EditionResult = coroutineScope {
         val eligible = gateways.filter { ProviderPortfolio.get(it.providerId)?.supports(series) == true }
             .sortedByDescending { ProviderPortfolio.get(it.providerId)?.priorityFor(series) ?: 0 }
-        val outcomes = mutableListOf<StreamOutcome>()
-        eligible.chunked(PROVIDER_BATCH_SIZE).forEach { batch ->
-            outcomes += loadBatch(series, batch, forceRefresh)
-            if (buildResult(series, outcomes).selection != null) return buildResult(series, outcomes)
-        }
-        return buildResult(series, outcomes)
+        val semaphore = Semaphore(PROVIDER_CONCURRENCY)
+        val outcomes = eligible.map { gateway ->
+            async {
+                semaphore.withPermit {
+                    loadBatch(series, listOf(gateway), forceRefresh).single()
+                }
+            }
+        }.map { it.await() }
+        buildResult(series, outcomes)
     }
 
     private suspend fun loadBatch(
@@ -79,40 +75,14 @@ class EditionCoordinator(
             }
         }
         val outcomes = mutableListOf<StreamOutcome>()
-        var foundReadableEdition = false
         try {
             while (outcomes.size < jobs.size) {
-                val next = if (foundReadableEdition) {
-                    withTimeoutOrNull(FIRST_SUCCESS_GRACE_MS) { channel.receive() }
-                } else {
-                    channel.receive()
-                } ?: break
-                outcomes += next
-                if (buildResult(series, outcomes).selection != null) foundReadableEdition = true
+                outcomes += channel.receive()
             }
         } finally {
             jobs.forEach { it.cancel() }
         }
         outcomes
-    }
-
-    private suspend fun loadFromMappings(series: Series, mappings: List<ProviderMapping>): EditionResult = coroutineScope {
-        val outcomes = mappings.map { mapping ->
-            async {
-                val gateway = gateways.firstOrNull { it.providerId == mapping.providerId }
-                    ?: return@async ChapterOutcome(providerId = mapping.providerId, error = "Provider is unavailable")
-                loadChapters(gateway, mapping)
-            }
-        }.map { it.await() }
-        buildResult(
-            series,
-            listOf(
-                StreamOutcome(
-                    resolution = ResolutionResult(mappings, emptyList(), emptySet()),
-                    chapters = outcomes,
-                ),
-            ),
-        )
     }
 
     private suspend fun loadChapters(gateway: ProviderGateway, mapping: ProviderMapping): ChapterOutcome {
@@ -170,7 +140,6 @@ class EditionCoordinator(
     private companion object {
         const val EDITION_CACHE_MS = 30 * 60 * 1000L
         const val CHAPTER_TIMEOUT_MS = 20_000L
-        const val FIRST_SUCCESS_GRACE_MS = 300L
-        const val PROVIDER_BATCH_SIZE = 4
+        const val PROVIDER_CONCURRENCY = 4
     }
 }

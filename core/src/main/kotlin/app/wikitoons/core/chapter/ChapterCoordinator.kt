@@ -21,21 +21,15 @@ class ChapterCoordinator {
             .filter { it.chapters.isNotEmpty() }
         if (usable.isEmpty()) return null
 
-        val largest = usable.maxOf { it.chapters.size }
-        val preferred = usable.firstOrNull { it.providerId == preferredProviderId }
-        val selected = if (preferred != null && preferred.chapters.size * 100 >= largest * 80) {
-            preferred
-        } else {
-            usable.maxWithOrNull(
-                compareBy<ProviderChapters> { it.chapters.size }
-                    .thenBy { provider ->
-                        provider.chapters.maxOfOrNull { chapter ->
-                            chapter.publishedAt?.toEpochMilli() ?: Long.MIN_VALUE
-                        } ?: Long.MIN_VALUE
-                    }
-                    .thenBy { provider -> priority(provider.providerId, series) },
-            )!!
-        }
+        val selected = usable.maxWithOrNull(
+            compareBy<ProviderChapters> { it.chapters.size }
+                .thenBy { provider ->
+                    provider.chapters.maxOfOrNull { chapter ->
+                        chapter.publishedAt?.toEpochMilli() ?: Long.MIN_VALUE
+                    } ?: Long.MIN_VALUE
+                }
+                .thenBy { provider -> priority(provider.providerId, series) },
+        )!!
         val ordered = listOf(selected) + usable.filterNot { it.providerId == selected.providerId }
             .sortedByDescending { priority(it.providerId, series) }
         val merged = ChapterNormalizer.normalize(ordered.flatMap { it.chapters })

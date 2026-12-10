@@ -86,7 +86,7 @@ object ProviderPortfolio {
             displayName = "WEBTOONS",
             coverage = setOf(Coverage.GENERAL_MANHWA),
             defaultContentRating = ContentRating.GENERAL,
-            priority = 120,
+            priority = 160,
         ),
         ProviderDefinition(
             id = "RESETSCANS",
@@ -191,7 +191,7 @@ object ProviderPortfolio {
             displayName = "Weeb Central",
             coverage = setOf(Coverage.GENERAL_MANHWA, Coverage.GENERAL_MANHUA),
             defaultContentRating = ContentRating.MATURE,
-            priority = 96,
+            priority = 140,
         ),
         ProviderDefinition(
             id = "MANGAFIRE_EN",
