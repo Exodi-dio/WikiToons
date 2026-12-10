@@ -2,6 +2,7 @@ package app.wikitoons.core.chapter
 
 import app.wikitoons.core.model.ChapterSelection
 import app.wikitoons.core.model.ProviderChapters
+import app.wikitoons.core.model.ProviderMapping
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.provider.ProviderGateway
 import app.wikitoons.core.provider.ProviderPortfolio
