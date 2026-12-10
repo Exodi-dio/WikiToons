@@ -13,8 +13,16 @@ data class Chapter(
     val providerId: String? = null,
 ) {
     val readingKey: String
-        get() = number?.stripTrailingZeros()?.toPlainString() ?: "id:$id"
+        get() {
+            val numberKey = number?.stripTrailingZeros()?.toPlainString() ?: return "id:$id"
+            if (!specialTitle.containsMatchIn(title)) return numberKey
+            val titleKey = title.lowercase().replace(nonWord, "-").trim('-')
+            return "$numberKey:$titleKey"
+        }
 }
+
+private val specialTitle = Regex("(?i)\\b(?:special|side[ -]?story|extra|omake|bonus|part|pt)\\b")
+private val nonWord = Regex("[^\\p{L}\\p{N}]+")
 
 data class ProviderPage(
     val url: String,

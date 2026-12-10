@@ -28,15 +28,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Notifications
-import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +50,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -54,6 +60,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -69,6 +78,7 @@ private sealed interface AppRoute {
     data class Main(val tab: AppTab) : AppRoute
     data class Discover(val category: String) : AppRoute
     data class SettingsPage(val section: SettingsSection) : AppRoute
+    data object Stats : AppRoute
     data class Title(val series: Series) : AppRoute
     data class Reader(val request: ReaderRequest) : AppRoute
 }
@@ -89,6 +99,7 @@ internal fun WikiToonsApp(
     val route: AppRoute = when {
         readerRequest != null -> AppRoute.Reader(readerRequest)
         selectedSeries != null -> AppRoute.Title(selectedSeries)
+        state.showStats -> AppRoute.Stats
         selectedCategory != null -> AppRoute.Discover(selectedCategory)
         selectedSettingsSection != null -> AppRoute.SettingsPage(selectedSettingsSection)
         else -> AppRoute.Main(state.selectedTab)
@@ -118,12 +129,17 @@ internal fun WikiToonsApp(
                     is AppRoute.Reader -> ReaderScreen(
                         app = app,
                         request = destination.request,
-                        settings = state.readerSettings,
+                        settings = destination.request.readerSettings,
+                        customSettings = destination.request.customSettings,
                         position = state.reading.positions[destination.request.series.id],
                         onPosition = { chapter, page, count ->
                             viewModel.saveReadingPosition(destination.request.series, chapter, page, count)
                         },
-                        onSettingsChange = viewModel::updateReaderSettings,
+                        onActivity = { chapter, page, count, active ->
+                            viewModel.recordReadingActivity(destination.request.series, chapter, page, count, active)
+                        },
+                        onSettingsChange = viewModel::updateActiveReaderSettings,
+                        onToggleCustomSettings = viewModel::toggleActiveReaderCustomSettings,
                         onBack = viewModel::closeReader,
                     )
                     is AppRoute.Title -> TitleScreen(
@@ -171,6 +187,11 @@ internal fun WikiToonsApp(
                         onEnriched = viewModel::updateSavedCopy,
                         onBack = viewModel::closeSeries,
                     )
+                    AppRoute.Stats -> StatsScreen(
+                        stats = state.readingStats,
+                        onOpenTitle = viewModel::openSeries,
+                        onBack = viewModel::closeStats,
+                    )
                     is AppRoute.Discover -> DiscoverScreen(
                         category = destination.category,
                         state = state,
@@ -192,6 +213,13 @@ internal fun WikiToonsApp(
                         onColumnsChange = viewModel::setLibraryColumns,
                         onThemeModeChange = viewModel::setThemeMode,
                         onReaderSettingsChange = viewModel::updateReaderSettings,
+                        onBackgroundUpdatesEnabled = viewModel::setBackgroundUpdatesEnabled,
+                        onBackgroundUpdatesWifiOnly = viewModel::setBackgroundUpdatesWifiOnly,
+                        onDownloadsWifiOnly = viewModel::setDownloadsWifiOnly,
+                        onDeleteDownloads = viewModel::deleteDownloads,
+                        onClearStats = viewModel::clearReadingStats,
+                        onExportBackup = viewModel::exportBackup,
+                        onImportBackup = viewModel::importBackup,
                         onCheckUpdates = { viewModel.checkForUpdates(manual = true) },
                         onOpenSection = viewModel::openSettingsSection,
                         onBack = viewModel::closeSettingsSection,
@@ -230,6 +258,18 @@ internal fun WikiToonsApp(
         onUpdate = viewModel::downloadUpdate,
         onDismissMessage = viewModel::dismissUpdateMessage,
     )
+
+    state.dataMessage?.let { message ->
+        AppFloatingDialog(onDismiss = viewModel::dismissDataMessage) {
+            Text(message, style = MaterialTheme.typography.bodyLarge)
+            DialogActionButton(
+                title = "OK",
+                emphasized = true,
+                onClick = viewModel::dismissDataMessage,
+                modifier = Modifier.padding(top = 16.dp),
+            )
+        }
+    }
 
     if (showExitConfirmation) {
         val activity = LocalContext.current as? Activity
@@ -307,6 +347,11 @@ private fun MainTabScreen(
             onOpen = viewModel::openSeries,
             onToggleSave = viewModel::toggleSaved,
             onColumnsChange = viewModel::setLibraryColumns,
+            onOpenStats = viewModel::openStats,
+            onSort = viewModel::setLibrarySort,
+            onCreateCollection = viewModel::createCollection,
+            onAssignCollection = viewModel::assignCollection,
+            onDeleteCollection = viewModel::deleteCollection,
             onExplore = { viewModel.selectTab(AppTab.HOME) },
         )
         AppTab.SETTINGS -> SettingsScreen(
@@ -390,76 +435,60 @@ private fun AppBottomBar(
     onSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val darkTheme = LocalAppDarkTheme.current
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp)
-            .height(78.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = if (darkTheme) Color(0xFF1B1B1B) else Color.White,
-        border = if (darkTheme) null else BorderStroke(1.dp, Color(0xFFE4E4E4)),
-        shadowElevation = 20.dp,
+            .padding(start = 20.dp, end = 20.dp, bottom = 14.dp)
+            .height(68.dp),
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 4.dp,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-            val segmentWidth = maxWidth / AppTab.entries.size
-            val segmentWidthPx = with(LocalDensity.current) { segmentWidth.toPx() }
-            val selection by animateFloatAsState(
-                targetValue = selected.ordinal.toFloat(),
-                animationSpec = tween(260),
-                label = "dock selection",
-            )
-            Surface(
-                modifier = Modifier
-                    .offset { IntOffset((segmentWidthPx * selection).roundToInt(), 0) }
-                    .width(segmentWidth)
-                    .height(66.dp),
-                shape = RoundedCornerShape(16.dp),
-                color = if (darkTheme) Color.White else Color(0xFF171717),
-            ) {}
-            Row(modifier = Modifier.fillMaxSize()) {
-                AppTab.entries.forEach { tab ->
-                    val isSelected = tab == selected
-                    val contentColor by animateColorAsState(
-                        targetValue = when {
-                            isSelected && darkTheme -> Color(0xFF171717)
-                            isSelected -> Color.White
-                            darkTheme -> Color(0xFFA3A3A3)
-                            else -> Color(0xFF737373)
+        Row(modifier = Modifier.fillMaxSize().padding(6.dp)) {
+            AppTab.entries.forEach { tab ->
+                val isSelected = tab == selected
+                val interactionSource = remember(tab) { MutableInteractionSource() }
+                val contentColor by animateColorAsState(
+                    targetValue = if (isSelected) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    label = "dock content",
+                )
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .pressGlow(interactionSource, CircleShape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = null,
+                            role = Role.Tab,
+                        ) { onSelected(tab) }
+                        .semantics { this.selected = isSelected },
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Icon(
+                        imageVector = when (tab) {
+                            AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
+                            AppTab.SEARCH -> Icons.Outlined.Search
+                            AppTab.UPDATES -> if (isSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications
+                            AppTab.LIBRARY -> if (isSelected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+                            AppTab.SETTINGS -> if (isSelected) Icons.Filled.Settings else Icons.Outlined.Settings
                         },
-                        label = "dock content",
+                        contentDescription = tab.label,
+                        modifier = Modifier.size(23.dp),
+                        tint = contentColor,
                     )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(66.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable { onSelected(tab) },
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Icon(
-                            imageVector = when (tab) {
-                                AppTab.HOME -> Icons.Outlined.Home
-                                AppTab.SEARCH -> Icons.Outlined.Search
-                                AppTab.UPDATES -> Icons.Rounded.Notifications
-                                AppTab.LIBRARY -> if (isSelected) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder
-                                AppTab.SETTINGS -> Icons.Rounded.Settings
-                            },
-                            contentDescription = tab.label,
-                            modifier = Modifier.size(22.dp),
-                            tint = contentColor,
-                        )
-                        Text(
-                            tab.label,
-                            modifier = Modifier.padding(top = 2.dp),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontSize = 11.sp,
-                            color = contentColor,
-                            maxLines = 1,
-                        )
-                    }
+                    Surface(
+                        modifier = Modifier.padding(top = 5.dp).width(18.dp).height(2.dp),
+                        shape = CircleShape,
+                        color = contentColor.copy(alpha = if (isSelected) 1f else 0f),
+                    ) {}
                 }
             }
         }
@@ -474,6 +503,7 @@ private fun navigationDirection(initial: AppRoute, target: AppRoute): Int {
         is AppRoute.Main -> 0
         is AppRoute.Discover -> 1
         is AppRoute.SettingsPage -> if (section == SettingsSection.LICENSES) 2 else 1
+        AppRoute.Stats -> 1
         is AppRoute.Title -> 2
         is AppRoute.Reader -> 3
     }
@@ -485,6 +515,7 @@ private val AppRoute.stateKey: String
         is AppRoute.Main -> "main:${tab.name}"
         is AppRoute.Discover -> "discover:$category"
         is AppRoute.SettingsPage -> "settings:${section.name}"
+        AppRoute.Stats -> "stats"
         is AppRoute.Title -> "title:${series.id}"
         is AppRoute.Reader -> "reader:${request.series.id}:${request.initialChapter.readingKey}"
     }

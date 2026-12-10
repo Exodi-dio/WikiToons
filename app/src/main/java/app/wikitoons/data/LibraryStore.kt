@@ -21,8 +21,21 @@ class LibraryStore(context: Context) {
     fun toggle(series: Series): Boolean {
         val (updated, saved) = SavedSeries.toggle(canonicalAll(), series)
         write(updated)
+        val editor = preferences.edit()
+        if (saved) {
+            if (!preferences.contains(ADDED_PREFIX + series.id)) {
+                editor.putLong(ADDED_PREFIX + series.id, System.currentTimeMillis())
+            }
+        } else {
+            editor.remove(ADDED_PREFIX + series.id)
+        }
+        editor.apply()
         return saved
     }
+
+    fun addedAt(): Map<String, Long> = preferences.all.mapNotNull { (key, value) ->
+        if (key.startsWith(ADDED_PREFIX) && value is Long) key.removePrefix(ADDED_PREFIX) to value else null
+    }.toMap()
 
     @Synchronized
     fun update(series: Series) {
@@ -39,5 +52,6 @@ class LibraryStore(context: Context) {
 
     private companion object {
         const val KEY_ITEMS = "items"
+        const val ADDED_PREFIX = "added:"
     }
 }

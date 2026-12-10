@@ -27,38 +27,34 @@ internal class ChapterUpdatesStore(context: Context) {
         }.getOrDefault(emptyList())
     }
 
-    fun save(updates: List<ChapterUpdate>) {
+    @Synchronized
+    fun save(updates: List<ChapterUpdate>): List<ChapterUpdate> {
+        val sorted = updates.sortedByDescending { it.chapter.publishedAt ?: Instant.EPOCH }.take(100)
+        val known = preferences.getStringSet(KEY_SEEN, emptySet()).orEmpty()
+        val baselines = preferences.getStringSet(KEY_BASELINES, emptySet()).orEmpty()
+        val newUpdates = sorted.filter {
+            it.series.id in baselines && "${it.series.id}:${it.chapter.readingKey}" !in known
+        }
         val array = JSONArray()
-        updates.sortedByDescending { it.chapter.publishedAt ?: Instant.EPOCH }.take(100).forEach { update ->
+        sorted.forEach { update ->
             array.put(
                 JSONObject()
                     .put("series", update.series.toJson())
                     .put("chapter", update.chapter.toJson()),
             )
         }
-        preferences.edit().putString(KEY_ITEMS, array.toString()).apply()
+        val seen = known + sorted.map { "${it.series.id}:${it.chapter.readingKey}" }
+        preferences.edit()
+            .putString(KEY_ITEMS, array.toString())
+            .putStringSet(KEY_SEEN, seen)
+            .putStringSet(KEY_BASELINES, baselines + sorted.map { it.series.id })
+            .apply()
+        return newUpdates
     }
 
     private companion object {
         const val KEY_ITEMS = "items"
+        const val KEY_SEEN = "seen"
+        const val KEY_BASELINES = "title_baselines"
     }
 }
-
-private fun Chapter.toJson(): JSONObject = JSONObject()
-    .put("id", id)
-    .put("title", title)
-    .put("number", number?.toPlainString())
-    .put("volume", volume)
-    .put("publishedAt", publishedAt?.toEpochMilli())
-    .put("url", url)
-    .put("providerId", providerId)
-
-private fun JSONObject.toChapter(): Chapter = Chapter(
-    id = getString("id"),
-    title = getString("title"),
-    number = stringOrNull("number")?.toBigDecimalOrNull(),
-    volume = if (has("volume") && !isNull("volume")) optInt("volume") else null,
-    publishedAt = if (has("publishedAt") && !isNull("publishedAt")) Instant.ofEpochMilli(getLong("publishedAt")) else null,
-    url = getString("url"),
-    providerId = stringOrNull("providerId"),
-)

@@ -175,6 +175,45 @@ internal class ReadingStore(context: Context) {
         preloadPages = preferences.getInt("preload_pages", 3).coerceIn(0, 5),
     )
 
+    fun hasSettingsOverride(seriesId: String): Boolean = preferences.contains(SETTINGS_PREFIX + seriesId)
+
+    fun settingsFor(seriesId: String): ReaderSettings {
+        val global = settings()
+        val raw = preferences.getString(SETTINGS_PREFIX + seriesId, null) ?: return global
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return global
+        return ReaderSettings(
+            mode = json.enumSetting("mode", global.mode),
+            background = json.enumSetting("background", global.background),
+            fit = json.enumSetting("fit", global.fit),
+            keepScreenOn = json.optBoolean("keepScreenOn", global.keepScreenOn),
+            volumeKeys = json.optBoolean("volumeKeys", global.volumeKeys),
+            doubleTapZoom = json.optBoolean("doubleTapZoom", global.doubleTapZoom),
+            transitions = json.optBoolean("transitions", global.transitions),
+            invertTaps = json.optBoolean("invertTaps", global.invertTaps),
+            showPageNumber = json.optBoolean("showPageNumber", global.showPageNumber),
+            preloadPages = json.optInt("preloadPages", global.preloadPages).coerceIn(0, 5),
+        )
+    }
+
+    fun saveSettings(seriesId: String, settings: ReaderSettings) {
+        val json = JSONObject()
+            .put("mode", settings.mode.name)
+            .put("background", settings.background.name)
+            .put("fit", settings.fit.name)
+            .put("keepScreenOn", settings.keepScreenOn)
+            .put("volumeKeys", settings.volumeKeys)
+            .put("doubleTapZoom", settings.doubleTapZoom)
+            .put("transitions", settings.transitions)
+            .put("invertTaps", settings.invertTaps)
+            .put("showPageNumber", settings.showPageNumber)
+            .put("preloadPages", settings.preloadPages)
+        preferences.edit().putString(SETTINGS_PREFIX + seriesId, json.toString()).apply()
+    }
+
+    fun clearSettingsOverride(seriesId: String) {
+        preferences.edit().remove(SETTINGS_PREFIX + seriesId).apply()
+    }
+
     fun saveSettings(settings: ReaderSettings) {
         preferences.edit()
             .putString("mode", settings.mode.name)
@@ -190,6 +229,11 @@ internal class ReadingStore(context: Context) {
             .apply()
     }
 
+    private inline fun <reified T : Enum<T>> JSONObject.enumSetting(key: String, default: T): T {
+        val value = optString(key, default.name)
+        return enumValues<T>().firstOrNull { it.name == value } ?: default
+    }
+
     private inline fun <reified T : Enum<T>> enumValue(key: String, default: T): T {
         val value = preferences.getString(key, default.name)
         return enumValues<T>().firstOrNull { it.name == value } ?: default
@@ -201,6 +245,7 @@ internal class ReadingStore(context: Context) {
         const val POSITION_PREFIX = "position:"
         const val STARTED_PREFIX = "started:"
         const val HISTORY_KEY = "history_entries_v1"
+        const val SETTINGS_PREFIX = "title_reader:"
     }
 }
 

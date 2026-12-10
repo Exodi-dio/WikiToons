@@ -4,8 +4,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
@@ -19,22 +21,23 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Bookmark
-import androidx.compose.material.icons.rounded.BookmarkBorder
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.Search
+import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,7 +47,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -57,6 +64,60 @@ import app.wikitoons.core.model.Score
 import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
 import java.util.Locale
+
+/** Draws a bounded press overlay; pass the same source to the clickable control. */
+@Composable
+internal fun Modifier.pressGlow(
+    interactionSource: MutableInteractionSource,
+    shape: Shape,
+    glowColor: Color = MaterialTheme.colorScheme.primary,
+): Modifier {
+    val pressed by interactionSource.collectIsPressedAsState()
+    val glow by animateFloatAsState(
+        targetValue = if (pressed) 1f else 0f,
+        animationSpec = tween(120),
+        label = "press glow",
+    )
+    return clip(shape).drawWithContent {
+        drawContent()
+        val radius = maxOf(size.width, size.height) * 0.8f
+        if (glow > 0f && radius > 0f) {
+            drawRect(
+                brush = Brush.radialGradient(
+                    0f to glowColor.copy(alpha = 0.14f * glow),
+                    0.58f to glowColor.copy(alpha = 0.05f * glow),
+                    1f to glowColor.copy(alpha = 0f),
+                    center = Offset(size.width / 2f, size.height * 0.45f),
+                    radius = radius,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun HeaderIconButton(
+    imageVector: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.small
+    Surface(
+        modifier = Modifier.pressGlow(interactionSource, shape),
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        IconButton(
+            onClick = onClick,
+            modifier = Modifier.size(42.dp),
+            interactionSource = interactionSource,
+        ) {
+            Icon(imageVector, contentDescription = contentDescription, modifier = Modifier.size(21.dp))
+        }
+    }
+}
 
 @Composable
 internal fun BrandHeader(
@@ -81,15 +142,11 @@ internal fun BrandHeader(
         )
         Spacer(modifier = Modifier.weight(1f))
         if (onSearch != null) {
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                contentColor = MaterialTheme.colorScheme.onSurface,
-            ) {
-                IconButton(onClick = onSearch, modifier = Modifier.size(42.dp)) {
-                    Icon(Icons.Rounded.Search, contentDescription = "Search", modifier = Modifier.size(21.dp))
-                }
-            }
+            HeaderIconButton(
+                imageVector = Icons.Outlined.Search,
+                contentDescription = "Search",
+                onClick = onSearch,
+            )
         }
     }
 }
@@ -109,11 +166,11 @@ internal fun ScreenHeader(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                IconButton(onClick = onBack, modifier = Modifier.size(42.dp)) {
-                    Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", modifier = Modifier.size(21.dp))
-                }
-            }
+            HeaderIconButton(
+                imageVector = Icons.Outlined.ArrowBack,
+                contentDescription = "Back",
+                onClick = onBack,
+            )
             Spacer(modifier = Modifier.width(10.dp))
         }
         Text(
@@ -180,12 +237,21 @@ internal fun SectionHeader(
             color = MaterialTheme.colorScheme.onBackground,
         )
         if (trailing != null) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val shape = MaterialTheme.shapes.extraSmall
             Text(
                 trailing,
                 modifier = if (onClick != null) {
-                    Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 3.dp)
-                } else {
                     Modifier
+                        .pressGlow(interactionSource, shape)
+                        .clickable(
+                            interactionSource = interactionSource,
+                            indication = LocalIndication.current,
+                            onClick = onClick,
+                        )
+                        .padding(horizontal = 8.dp, vertical = 13.dp)
+                } else {
+                    Modifier.padding(start = 8.dp)
                 },
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -201,18 +267,53 @@ internal fun FilterPill(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    FilterPill(
+        label = label,
+        selected = selected,
+        count = null,
+        modifier = modifier,
+        onClick = onClick,
+    )
+}
+
+@Composable
+internal fun FilterPill(
+    label: String,
+    selected: Boolean,
+    count: Int?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val glowColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
     Surface(
-        modifier = modifier.clip(CircleShape).animateContentSize().clickable(onClick = onClick),
+        modifier = modifier
+            .animateContentSize()
+            .pressGlow(interactionSource, CircleShape, glowColor),
         shape = CircleShape,
         color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
         contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+        onClick = onClick,
+        interactionSource = interactionSource,
     ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 17.dp, vertical = 9.dp),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-        )
+        Row(
+            modifier = Modifier.heightIn(min = 42.dp).padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            )
+            if (count != null) {
+                Text(
+                    count.toString(),
+                    modifier = Modifier.padding(start = 6.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = LocalContentColor.current.copy(alpha = 0.72f),
+                )
+            }
+        }
     }
 }
 
@@ -222,17 +323,22 @@ internal fun GenreTag(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.small
     Surface(
-        modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier.pressGlow(interactionSource, shape),
+        shape = shape,
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        onClick = onClick,
+        interactionSource = interactionSource,
     ) {
-        Text(
-            label,
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
-            style = MaterialTheme.typography.labelMedium,
-        )
+        Row(
+            modifier = Modifier.heightIn(min = 42.dp).padding(horizontal = 15.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(label, style = MaterialTheme.typography.labelMedium)
+        }
     }
 }
 
@@ -259,19 +365,23 @@ internal fun SaveIconButton(
         onCover -> Color.White
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
+    val shape = MaterialTheme.shapes.small
     Surface(
-        modifier = modifier.size(40.dp).graphicsLayer {
-            scaleX = scale
-            scaleY = scale
-        },
-        shape = CircleShape,
+        modifier = modifier
+            .size(42.dp)
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .pressGlow(interactionSource, shape, content),
+        shape = shape,
         color = container,
         contentColor = content,
     ) {
-        IconButton(onClick = onClick, modifier = Modifier.size(40.dp), interactionSource = interactionSource) {
+        IconButton(onClick = onClick, modifier = Modifier.size(42.dp), interactionSource = interactionSource) {
             Crossfade(targetState = saved, label = "save icon") { isSaved ->
                 Icon(
-                    if (isSaved) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
+                    if (isSaved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                     contentDescription = if (isSaved) "Remove from library" else "Save to library",
                     modifier = Modifier.size(20.dp),
                 )
@@ -290,12 +400,22 @@ internal fun SeriesCard(
     showSave: Boolean = false,
     rank: Int? = null,
 ) {
-    Column(modifier = modifier.clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen)) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.medium
+    Column(
+        modifier = modifier
+            .pressGlow(interactionSource, shape)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = LocalIndication.current,
+                onClick = onOpen,
+            ),
+    ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.72f)
-                .clip(RoundedCornerShape(12.dp)),
+                .clip(shape),
         ) {
             ProviderCover(series, Modifier.fillMaxSize())
             if (rank != null) {
@@ -336,7 +456,7 @@ internal fun RankBadge(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.extraSmall,
         color = if (onCover) Color.Black.copy(alpha = 0.68f) else MaterialTheme.colorScheme.primary,
         contentColor = if (onCover) Color.White else MaterialTheme.colorScheme.onPrimary,
     ) {
@@ -357,7 +477,7 @@ internal fun RatingRow(
 ) {
     Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically) {
         Icon(
-            Icons.Rounded.Star,
+            Icons.Outlined.Star,
             contentDescription = null,
             modifier = Modifier.size(14.dp),
             tint = color,
@@ -378,16 +498,20 @@ internal fun SearchResultCard(
     onOpen: () -> Unit,
     onToggleSave: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val shape = MaterialTheme.shapes.medium
     Surface(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen),
-        shape = RoundedCornerShape(12.dp),
+        modifier = Modifier.fillMaxWidth().pressGlow(interactionSource, shape),
+        shape = shape,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        onClick = onOpen,
+        interactionSource = interactionSource,
     ) {
         Row(modifier = Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
             ProviderCover(
                 series,
-                Modifier.width(68.dp).height(92.dp).clip(RoundedCornerShape(12.dp)),
+                Modifier.width(68.dp).height(92.dp).clip(MaterialTheme.shapes.medium),
             )
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(
@@ -431,8 +555,10 @@ internal fun LoadingState(label: String) {
 
 @Composable
 internal fun ErrorCard(message: String, onRetry: () -> Unit) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val retryShape = MaterialTheme.shapes.extraSmall
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
@@ -441,7 +567,15 @@ internal fun ErrorCard(message: String, onRetry: () -> Unit) {
             Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
             Text(
                 "Try again",
-                modifier = Modifier.padding(top = 10.dp).clip(CircleShape).clickable(onClick = onRetry),
+                modifier = Modifier
+                    .padding(top = 8.dp)
+                    .pressGlow(interactionSource, retryShape)
+                    .clickable(
+                        interactionSource = interactionSource,
+                        indication = LocalIndication.current,
+                        onClick = onRetry,
+                    )
+                    .padding(horizontal = 8.dp, vertical = 12.dp),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
             )
@@ -482,10 +616,16 @@ internal fun EmptyState(
             )
         }
         if (actionLabel != null && onAction != null) {
+            val interactionSource = remember { MutableInteractionSource() }
+            val shape = MaterialTheme.shapes.small
             Button(
                 onClick = onAction,
-                modifier = Modifier.padding(top = 16.dp),
-                shape = CircleShape,
+                modifier = Modifier
+                    .padding(top = 16.dp)
+                    .heightIn(min = 44.dp)
+                    .pressGlow(interactionSource, shape, MaterialTheme.colorScheme.onPrimary),
+                shape = shape,
+                interactionSource = interactionSource,
             ) {
                 Text(actionLabel, style = MaterialTheme.typography.labelLarge)
             }

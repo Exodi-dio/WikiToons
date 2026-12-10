@@ -7,9 +7,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.wikitoons.core.chapter.ChapterSchedule
@@ -46,14 +44,14 @@ internal fun ScheduleCard(schedule: ChapterSchedule, modifier: Modifier = Modifi
     }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(modifier = Modifier.padding(17.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface) {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.surfaceVariant) {
                     Icon(
-                        Icons.Rounded.CalendarMonth,
+                        Icons.Outlined.CalendarMonth,
                         contentDescription = null,
                         modifier = Modifier.padding(9.dp).size(20.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -82,16 +80,16 @@ internal fun ScheduleCard(schedule: ChapterSchedule, modifier: Modifier = Modifi
                 )
                 val remaining = Duration.between(now, next).coercePositive()
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                    CountdownUnit(remaining.toDays().toString(), "days", SchedulePalette.Lavender, Modifier.weight(1f))
-                    CountdownUnit((remaining.toHours() % 24).padUnit(), "hours", SchedulePalette.Mint, Modifier.weight(1f))
-                    CountdownUnit((remaining.toMinutes() % 60).padUnit(), "min", SchedulePalette.Amber, Modifier.weight(1f))
-                    CountdownUnit((remaining.seconds % 60).padUnit(), "sec", SchedulePalette.Rose, Modifier.weight(1f))
+                    CountdownUnit(remaining.toDays().toString(), "days", Modifier.weight(1f))
+                    CountdownUnit((remaining.toHours() % 24).padUnit(), "hours", Modifier.weight(1f))
+                    CountdownUnit((remaining.toMinutes() % 60).padUnit(), "min", Modifier.weight(1f))
+                    CountdownUnit((remaining.seconds % 60).padUnit(), "sec", Modifier.weight(1f))
                 }
                 Text(
                     NEXT_DATE_FORMAT.format(next.atZone(ZoneId.systemDefault())),
                     modifier = Modifier.padding(top = 12.dp),
                     style = MaterialTheme.typography.labelMedium,
-                    color = SchedulePalette.Lavender.content(LocalAppDarkTheme.current),
+                    color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -128,11 +126,13 @@ internal fun ScheduleCard(schedule: ChapterSchedule, modifier: Modifier = Modifi
 private fun CountdownUnit(
     value: String,
     label: String,
-    palette: SchedulePalette,
     modifier: Modifier = Modifier,
 ) {
-    val dark = LocalAppDarkTheme.current
-    Surface(shape = RoundedCornerShape(10.dp), color = palette.container(dark), modifier = modifier) {
+    Surface(
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = modifier,
+    ) {
         Column(
             modifier = Modifier.padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -140,14 +140,14 @@ private fun CountdownUnit(
             Text(
                 value,
                 style = MaterialTheme.typography.titleLarge,
-                color = palette.content(dark),
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 1,
             )
             Text(
                 label,
                 modifier = Modifier.padding(top = 1.dp),
                 style = MaterialTheme.typography.labelMedium,
-                color = palette.content(dark).copy(alpha = 0.82f),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -157,30 +157,15 @@ private fun CountdownUnit(
 private fun ScheduleBadge(label: String) {
     Surface(
         shape = CircleShape,
-        color = SchedulePalette.Amber.container(LocalAppDarkTheme.current),
+        color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
         Text(
             label,
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
             style = MaterialTheme.typography.labelMedium,
-            color = SchedulePalette.Amber.content(LocalAppDarkTheme.current),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
-}
-
-private enum class SchedulePalette(
-    private val lightContainer: Color,
-    private val darkContainer: Color,
-    private val lightContent: Color,
-    private val darkContent: Color,
-) {
-    Lavender(Color(0xFFEFE9FF), Color(0xFF302A42), Color(0xFF5B467E), Color(0xFFD8CCFF)),
-    Mint(Color(0xFFE2F3EE), Color(0xFF203A36), Color(0xFF34675C), Color(0xFFAFE3D5)),
-    Amber(Color(0xFFFFF0DF), Color(0xFF403326), Color(0xFF805B33), Color(0xFFFFD6A3)),
-    Rose(Color(0xFFFBE8EC), Color(0xFF402A31), Color(0xFF7B4955), Color(0xFFF3C2CE));
-
-    fun container(dark: Boolean) = if (dark) darkContainer else lightContainer
-    fun content(dark: Boolean) = if (dark) darkContent else lightContent
 }
 
 private fun ChapterSchedule.statusLabel(): String = when (status) {

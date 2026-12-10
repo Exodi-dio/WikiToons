@@ -3,12 +3,15 @@ package app.wikitoons.data
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import app.wikitoons.MainActivity
 import app.wikitoons.R
 import app.wikitoons.core.model.Chapter
 import app.wikitoons.core.model.Series
@@ -33,6 +36,7 @@ internal class AppNotifications(context: Context) {
         if (!allowed()) return
         val notification = NotificationCompat.Builder(appContext, DOWNLOADS_CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(openApp())
             .setContentTitle("Downloading ${series.title}")
             .setContentText(if (chapterCount == 1) "1 chapter" else "$chapterCount chapters")
             .setOngoing(true)
@@ -50,6 +54,7 @@ internal class AppNotifications(context: Context) {
         lastProgress = now
         val notification = NotificationCompat.Builder(appContext, DOWNLOADS_CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(openApp())
             .setContentTitle("Downloading ${series.title}")
             .setContentText("$completed of $total chapters")
             .setOngoing(true)
@@ -64,6 +69,7 @@ internal class AppNotifications(context: Context) {
         if (!allowed()) return
         val notification = NotificationCompat.Builder(appContext, DOWNLOADS_CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(openApp())
             .setContentTitle("Download complete")
             .setContentText("${series.title} · $chapterCount ${if (chapterCount == 1) "chapter" else "chapters"}")
             .setAutoCancel(true)
@@ -80,6 +86,7 @@ internal class AppNotifications(context: Context) {
         val first = updates.first()
         val notification = NotificationCompat.Builder(appContext, UPDATES_CHANNEL)
             .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentIntent(openApp())
             .setContentTitle(if (updates.size == 1) "New chapter available" else "${updates.size} new chapters")
             .setContentText(
                 if (updates.size == 1) {
@@ -93,6 +100,14 @@ internal class AppNotifications(context: Context) {
             .build()
         manager.notify(UPDATES_NOTIFICATION_ID, notification)
     }
+
+    private fun openApp(): PendingIntent = PendingIntent.getActivity(
+        appContext,
+        0,
+        Intent(appContext, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 
     private fun allowed(): Boolean = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
         appContext,

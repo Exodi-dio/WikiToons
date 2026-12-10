@@ -7,6 +7,7 @@ import androidx.core.content.FileProvider
 import app.wikitoons.BuildConfig
 import java.io.File
 import java.io.IOException
+import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,6 +20,7 @@ data class AppUpdate(
     val title: String,
     val notes: String,
     val downloadUrl: String,
+    val checksumUrl: String?,
     val size: Long,
 )
 
@@ -49,11 +51,16 @@ class UpdateRepository(
                     .map { assets.getJSONObject(it) }
                     .firstOrNull { it.getString("name").endsWith(".apk") }
                     ?: continue
+                val apkName = asset.getString("name")
+                val checksum = (0 until assets.length()).asSequence()
+                    .map { assets.getJSONObject(it) }
+                    .firstOrNull { it.getString("name") == "$apkName.sha256" }
                 newest = AppUpdate(
                     version = version,
                     title = release.optString("name").ifBlank { "WikiToons $version" },
                     notes = release.optString("body").trim().ifBlank { "Performance and stability improvements." },
                     downloadUrl = asset.getString("browser_download_url"),
+                    checksumUrl = checksum?.getString("browser_download_url"),
                     size = asset.optLong("size"),
                 )
             }
@@ -64,9 +71,15 @@ class UpdateRepository(
     suspend fun download(update: AppUpdate, onProgress: (Float) -> Unit): File = withContext(Dispatchers.IO) {
         val directory = File(appContext.cacheDir, "updates").apply { mkdirs() }
         val target = File(directory, "WikiToons-${update.version}.apk")
+        val expectedChecksum = expectedChecksum(update)
         if (target.isFile && update.size > 0 && target.length() == update.size) {
-            onProgress(1f)
-            return@withContext target
+            try {
+                verifyChecksum(target, expectedChecksum)
+                onProgress(1f)
+                return@withContext target
+            } catch (_: Exception) {
+                target.delete()
+            }
         }
         val temporary = File(directory, "download.tmp")
         temporary.delete()
@@ -85,6 +98,7 @@ class UpdateRepository(
                             if (read < 0) break
                             output.write(buffer, 0, read)
                             downloaded += read
+                            if (update.size > 0 && downloaded > update.size) throw IOException("Update exceeds its published size")
                             if (total > 0) {
                                 val progress = (downloaded.toFloat() / total).coerceIn(0f, 0.99f)
                                 if (progress - lastProgress >= 0.02f) {
@@ -97,6 +111,7 @@ class UpdateRepository(
                 }
             }
             if (update.size > 0 && temporary.length() != update.size) throw IOException("Incomplete update download")
+            verifyChecksum(temporary, expectedChecksum)
             target.delete()
             if (!temporary.renameTo(target)) throw IOException("Could not prepare the update")
             onProgress(1f)
@@ -104,6 +119,15 @@ class UpdateRepository(
         } catch (error: Exception) {
             temporary.delete()
             throw error
+        }
+    }
+
+    private fun expectedChecksum(update: AppUpdate): String {
+        val url = update.checksumUrl ?: throw IOException("This release does not provide an update checksum")
+        val request = Request.Builder().url(url).build()
+        return httpClient.newBuilder().callTimeout(15, TimeUnit.SECONDS).build().newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("Checksum request returned HTTP ${response.code}")
+            parseChecksum(response.body.string())
         }
     }
 
@@ -128,6 +152,23 @@ class UpdateRepository(
     private companion object {
         const val RELEASES_URL = "https://api.github.com/repos/Exodi-dio/WikiToons/releases?per_page=10"
     }
+}
+
+internal fun parseChecksum(text: String): String = Regex("(?i)\\b[0-9a-f]{64}\\b").find(text)?.value?.lowercase()
+    ?: throw IOException("Invalid update checksum")
+
+internal fun verifyChecksum(file: File, expected: String) {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().buffered(128 * 1024).use { input ->
+        val buffer = ByteArray(128 * 1024)
+        while (true) {
+            val read = input.read(buffer)
+            if (read < 0) break
+            digest.update(buffer, 0, read)
+        }
+    }
+    val actual = digest.digest().joinToString("") { "%02x".format(it) }
+    if (!actual.equals(expected, ignoreCase = true)) throw IOException("Update integrity verification failed")
 }
 
 internal fun isNewerVersion(candidate: String, current: String): Boolean {

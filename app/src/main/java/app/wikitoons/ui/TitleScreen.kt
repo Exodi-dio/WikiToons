@@ -640,7 +640,7 @@ private fun ChapterCard(
                         remember(chapter.publishedAt) { ChapterDateFormatter.format(chapter.publishedAt, Instant.now()) },
                         modifier = Modifier.padding(top = 5.dp),
                         style = MaterialTheme.typography.labelMedium,
-                        color = if (LocalAppDarkTheme.current) Color(0xFFD8CCFF) else Color(0xFF5B467E),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                     )
                     if (position != null && position.pageCount > 0) {

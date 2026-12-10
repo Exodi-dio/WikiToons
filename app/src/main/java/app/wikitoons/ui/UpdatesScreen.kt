@@ -207,7 +207,7 @@ private fun DownloadTitleCard(
     val progress = if (tasks.isEmpty()) 1f else tasks.map { it.progress }.average().toFloat()
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -267,6 +267,7 @@ private fun DownloadTitleCard(
                                 DownloadStatus.QUEUED -> "Queued"
                                 DownloadStatus.DOWNLOADING -> "${(item.progress * 100).roundToInt()}%"
                                 DownloadStatus.PAUSED -> "Paused"
+                                DownloadStatus.FAILED -> item.error?.let { "Failed · $it" } ?: "Failed · Resume to retry"
                                 DownloadStatus.COMPLETED -> "Downloaded"
                             },
                             style = MaterialTheme.typography.labelMedium,
@@ -291,7 +292,7 @@ private fun DownloadTitleCard(
 
 @Composable
 private fun AppUpdateDownloadCard(version: String?, progress: Float) {
-    Surface(shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
+    Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
             Text("Downloading ${version ?: "update"}", style = MaterialTheme.typography.titleMedium)
             LinearProgressIndicator(
@@ -318,11 +319,11 @@ private fun UpdateCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth().alpha(if (read) 0.58f else 1f),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).clickable(onClick = onOpen).padding(10.dp),
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpen).padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ProviderCover(update.series, Modifier.width(70.dp).height(94.dp).clip(RoundedCornerShape(10.dp)))
@@ -367,7 +368,7 @@ private fun HistoryCard(
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(12.dp),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
     ) {
         Row(

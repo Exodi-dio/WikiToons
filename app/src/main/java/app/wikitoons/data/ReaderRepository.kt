@@ -128,6 +128,21 @@ internal class ReaderRepository(
         pagesCache.remove(cacheKey(series, chapter))
     }
 
+    fun storageUsage(seriesId: String): Long = File(root, seriesId.hash()).walkBottomUp()
+        .filter { it.isFile }
+        .sumOf { it.length() }
+
+    fun totalStorageUsage(): Long = root.walkBottomUp().filter { it.isFile }.sumOf { it.length() }
+
+    fun deleteAll(seriesId: String) {
+        File(root, seriesId.hash()).deleteRecursively()
+        pagesCache.keys().asSequence().filter { it.startsWith("$seriesId:") }.forEach(pagesCache::remove)
+    }
+
+    fun removeLegacyDownloads() {
+        File(root.parentFile, "chapters").deleteRecursively()
+    }
+
     private fun readOfflinePages(series: Series, chapter: Chapter): List<ReaderPage>? {
         val file = File(chapterDirectory(series, chapter), "pages.wtx")
         if (!file.isFile) return null

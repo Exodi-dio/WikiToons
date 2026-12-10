@@ -3,6 +3,7 @@ package app.wikitoons.ui
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import app.wikitoons.BuildConfig
@@ -13,16 +14,15 @@ import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.Series
 import app.wikitoons.data.AppUpdate
 import app.wikitoons.data.ChapterUpdate
+import app.wikitoons.data.LibraryOrganizationSnapshot
+import app.wikitoons.data.LibrarySort
 import app.wikitoons.data.ReaderSettings
 import app.wikitoons.data.ReadingSnapshot
+import app.wikitoons.data.ReadingStatsSnapshot
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.supervisorScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -38,6 +38,8 @@ internal data class ReaderRequest(
     val chapters: List<Chapter>,
     val initialChapter: Chapter,
     val initialPage: Int = 0,
+    val readerSettings: ReaderSettings = ReaderSettings(),
+    val customSettings: Boolean = false,
 )
 
 internal data class AppUiState(
@@ -45,10 +47,12 @@ internal data class AppUiState(
     val selectedSeries: Series? = null,
     val selectedCategory: String? = null,
     val selectedSettingsSection: SettingsSection? = null,
+    val showStats: Boolean = false,
     val readerRequest: ReaderRequest? = null,
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val readerSettings: ReaderSettings = ReaderSettings(),
     val reading: ReadingSnapshot = ReadingSnapshot(),
+    val readingStats: ReadingStatsSnapshot = ReadingStatsSnapshot(),
     val showAdultCategory: Boolean = true,
     val home: List<Series> = emptyList(),
     val homeLoading: Boolean = true,
@@ -67,7 +71,15 @@ internal data class AppUiState(
     val library: List<Series> = emptyList(),
     val savedWorkIndex: SavedWorkIndex = SavedWorkIndex(library),
     val libraryColumns: Int = 3,
+    val libraryOrganization: LibraryOrganizationSnapshot = LibraryOrganizationSnapshot(),
+    val libraryAddedAt: Map<String, Long> = emptyMap(),
     val downloadedSeriesIds: Set<String> = emptySet(),
+    val downloadStorage: Map<String, Long> = emptyMap(),
+    val totalDownloadStorage: Long = 0,
+    val backgroundUpdatesEnabled: Boolean = true,
+    val backgroundUpdatesWifiOnly: Boolean = false,
+    val downloadsWifiOnly: Boolean = false,
+    val dataMessage: String? = null,
     val availableUpdate: AppUpdate? = null,
     val updateChecking: Boolean = false,
     val updateDownloadProgress: Float? = null,
@@ -85,10 +97,16 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
             themeMode = preferences.getString("theme_mode", null).toThemeMode(),
             readerSettings = app.reading.settings(),
             reading = app.reading.snapshot(),
+            readingStats = app.readingStats.snapshot(),
             searchHistory = preferences.searchHistory(),
             chapterUpdates = app.chapterUpdates.all(),
             library = app.library.all(),
             libraryColumns = preferences.getInt("library_columns", 3).coerceIn(2, 5),
+            libraryOrganization = app.libraryOrganization.snapshot(),
+            libraryAddedAt = app.library.addedAt(),
+            backgroundUpdatesEnabled = app.backgroundUpdates.enabled,
+            backgroundUpdatesWifiOnly = app.backgroundUpdates.wifiOnly,
+            downloadsWifiOnly = preferences.getBoolean("download_wifi_only", false),
         ),
     )
     val state: StateFlow<AppUiState> = mutableState.asStateFlow()
@@ -105,8 +123,11 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     init {
         viewModelScope.launch(libraryDispatcher) {
             val saved = app.library.canonicalAll()
-            mutableState.update { it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved)) }
+            mutableState.update {
+                it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved), libraryAddedAt = app.library.addedAt())
+            }
             refreshDownloadedSeries()
+            refreshStorage()
         }
         refreshHome()
         checkForUpdates()
@@ -118,12 +139,113 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         if (tab == AppTab.LIBRARY) refreshDownloadedSeries()
     }
 
+    fun openStats() {
+        mutableState.update { it.copy(showStats = true, readingStats = app.readingStats.snapshot()) }
+    }
+
+    fun closeStats() {
+        mutableState.update { it.copy(showStats = false) }
+    }
+
+    fun setBackgroundUpdatesEnabled(enabled: Boolean) {
+        app.backgroundUpdates.setEnabled(enabled)
+        mutableState.update { it.copy(backgroundUpdatesEnabled = enabled) }
+    }
+
+    fun setBackgroundUpdatesWifiOnly(wifiOnly: Boolean) {
+        app.backgroundUpdates.setWifiOnly(wifiOnly)
+        mutableState.update { it.copy(backgroundUpdatesWifiOnly = wifiOnly) }
+    }
+
+    fun setDownloadsWifiOnly(wifiOnly: Boolean) {
+        app.downloads.setWifiOnly(wifiOnly)
+        mutableState.update { it.copy(downloadsWifiOnly = wifiOnly) }
+    }
+
+    fun setLibrarySort(sort: LibrarySort) {
+        app.libraryOrganization.setSort(sort)
+        mutableState.update { it.copy(libraryOrganization = app.libraryOrganization.snapshot()) }
+    }
+
+    fun createCollection(name: String) {
+        runCatching { app.libraryOrganization.createCollection(name) }
+            .onSuccess { created ->
+                mutableState.update {
+                    it.copy(libraryOrganization = app.libraryOrganization.snapshot(), dataMessage = "Created $created")
+                }
+            }
+            .onFailure { error ->
+                mutableState.update { it.copy(dataMessage = error.message ?: "Could not create collection") }
+            }
+    }
+
+    fun assignCollection(seriesId: String, collection: String?) {
+        app.libraryOrganization.assign(seriesId, collection)
+        mutableState.update { it.copy(libraryOrganization = app.libraryOrganization.snapshot()) }
+    }
+
+    fun deleteCollection(name: String) {
+        app.libraryOrganization.deleteCollection(name)
+        mutableState.update { it.copy(libraryOrganization = app.libraryOrganization.snapshot()) }
+    }
+
     fun refreshDownloadedSeries() {
         val library = mutableState.value.library
         viewModelScope.launch(Dispatchers.IO) {
             val downloaded = library.filter { app.reader.downloadedChapterKeys(it).isNotEmpty() }.mapTo(HashSet()) { it.id }
             mutableState.update { it.copy(downloadedSeriesIds = downloaded) }
         }
+    }
+
+    fun refreshStorage() {
+        val library = mutableState.value.library
+        viewModelScope.launch(Dispatchers.IO) {
+            val usage = library.associate { it.id to app.reader.storageUsage(it.id) }
+            mutableState.update {
+                it.copy(downloadStorage = usage, totalDownloadStorage = app.reader.totalStorageUsage())
+            }
+        }
+    }
+
+    fun deleteDownloads(seriesId: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            app.downloads.deleteAll(seriesId)
+            refreshDownloadedSeries()
+            refreshStorage()
+            mutableState.update { it.copy(dataMessage = "Downloads deleted") }
+        }
+    }
+
+    fun clearReadingStats() {
+        app.readingStats.clear()
+        mutableState.update { it.copy(readingStats = app.readingStats.snapshot(), dataMessage = "Reading statistics cleared") }
+    }
+
+    fun exportBackup(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val message = runCatching { app.backup.export(uri) }.fold(
+                onSuccess = { "Backup exported" },
+                onFailure = { it.message ?: "Backup export failed" },
+            )
+            mutableState.update { it.copy(dataMessage = message) }
+        }
+    }
+
+    fun importBackup(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val message = runCatching {
+                app.backup.restore(uri)
+                restoreLocalState()
+            }.fold(
+                onSuccess = { "Backup restored" },
+                onFailure = { it.message ?: "Backup restore failed" },
+            )
+            mutableState.update { it.copy(dataMessage = message) }
+        }
+    }
+
+    fun dismissDataMessage() {
+        mutableState.update { it.copy(dataMessage = null) }
     }
 
     fun setThemeMode(mode: AppThemeMode) {
@@ -135,6 +257,32 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         val settings = transform(mutableState.value.readerSettings)
         app.reading.saveSettings(settings)
         mutableState.update { it.copy(readerSettings = settings) }
+    }
+
+    fun updateActiveReaderSettings(transform: (ReaderSettings) -> ReaderSettings) {
+        val request = mutableState.value.readerRequest
+        if (request == null) {
+            updateReaderSettings(transform)
+            return
+        }
+        val updated = transform(request.readerSettings)
+        if (request.customSettings) app.reading.saveSettings(request.series.id, updated)
+        else updateReaderSettings { updated }
+        mutableState.update { it.copy(readerRequest = request.copy(readerSettings = updated)) }
+    }
+
+    fun toggleActiveReaderCustomSettings() {
+        val request = mutableState.value.readerRequest ?: return
+        if (request.customSettings) {
+            app.reading.clearSettingsOverride(request.series.id)
+            val global = mutableState.value.readerSettings
+            mutableState.update {
+                it.copy(readerRequest = request.copy(readerSettings = global, customSettings = false))
+            }
+        } else {
+            app.reading.saveSettings(request.series.id, request.readerSettings)
+            mutableState.update { it.copy(readerRequest = request.copy(customSettings = true)) }
+        }
     }
 
     fun openSettingsSection(section: SettingsSection) {
@@ -158,7 +306,7 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         } else {
             CatalogDeduplicator.merge(saved, series).copy(id = saved.id)
         }
-        mutableState.update { it.copy(selectedSeries = opened, readerRequest = null) }
+        mutableState.update { it.copy(selectedSeries = opened, readerRequest = null, showStats = false) }
         if (mutableState.value.selectedTab == AppTab.SEARCH && mutableState.value.selectedCategory == null) {
             val query = mutableState.value.query
             viewModelScope.launch { recordSearch(query) }
@@ -170,13 +318,35 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
     }
 
     fun openReader(series: Series, chapters: List<Chapter>, chapter: Chapter, initialPage: Int = 0) {
+        val custom = app.reading.hasSettingsOverride(series.id)
         mutableState.update {
-            it.copy(readerRequest = ReaderRequest(series, chapters, chapter, initialPage))
+            it.copy(
+                readerRequest = ReaderRequest(
+                    series = series,
+                    chapters = chapters,
+                    initialChapter = chapter,
+                    initialPage = initialPage,
+                    readerSettings = if (custom) app.reading.settingsFor(series.id) else it.readerSettings,
+                    customSettings = custom,
+                ),
+            )
         }
     }
 
     fun closeReader() {
         mutableState.update { it.copy(readerRequest = null) }
+        viewModelScope.launch(libraryDispatcher) {
+            app.readingStats.stop()
+            mutableState.update { it.copy(readingStats = app.readingStats.snapshot()) }
+        }
+    }
+
+    fun recordReadingActivity(series: Series, chapter: Chapter, page: Int, pageCount: Int, active: Boolean) {
+        viewModelScope.launch(libraryDispatcher) {
+            if (active) app.readingStats.record(series, chapter, page, pageCount, active = true)
+            else app.readingStats.stop()
+            mutableState.update { it.copy(readingStats = app.readingStats.snapshot()) }
+        }
     }
 
     fun setChapterRead(series: Series, chapter: Chapter, read: Boolean) {
@@ -382,7 +552,9 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         viewModelScope.launch(libraryDispatcher) {
             app.library.toggle(series)
             val saved = app.library.canonicalAll()
-            mutableState.update { it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved)) }
+            mutableState.update {
+                it.copy(library = saved, savedWorkIndex = SavedWorkIndex(saved), libraryAddedAt = app.library.addedAt())
+            }
         }
     }
 
@@ -404,38 +576,18 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
         updatesFeedJob = viewModelScope.launch {
             mutableState.update { it.copy(updatesLoading = true, updatesError = null) }
             try {
-                val updates = withContext(Dispatchers.IO) {
-                    supervisorScope {
-                        val semaphore = Semaphore(3)
-                        library.map { saved ->
-                            async {
-                                semaphore.withPermit {
-                                    runCatching {
-                                        val enriched = app.catalog.enrich(saved)
-                                        val selection = app.editions.load(enriched).selection
-                                        selection?.chapters.orEmpty()
-                                            .filter { it.publishedAt != null }
-                                            .sortedByDescending { it.publishedAt }
-                                            .take(3)
-                                            .map { chapter -> ChapterUpdate(saved, chapter) }
-                                    }.getOrDefault(emptyList())
-                                }
-                            }
-                        }.flatMap { it.await() }
-                    }
-                }.sortedByDescending { it.chapter.publishedAt }.take(100)
-                val previousKeys = mutableState.value.chapterUpdates.mapTo(HashSet()) {
-                    "${it.series.id}:${it.chapter.readingKey}"
+                val outcome = withContext(Dispatchers.IO) {
+                    app.chapterRefresher.refresh(library, notify = true)
                 }
-                if (previousKeys.isNotEmpty()) {
-                    app.notifications.newChapters(updates.filter { "${it.series.id}:${it.chapter.readingKey}" !in previousKeys })
-                }
-                app.chapterUpdates.save(updates)
                 mutableState.update {
                     it.copy(
-                        chapterUpdates = updates,
+                        chapterUpdates = outcome.updates,
                         updatesLoading = false,
-                        updatesError = if (updates.isEmpty()) "Recent chapters could not load. Try again." else null,
+                        updatesError = when {
+                            outcome.updates.isEmpty() -> "Recent chapters could not load. Try again."
+                            outcome.failedSeriesIds.isNotEmpty() -> "Some titles could not be checked. Previous chapters are shown."
+                            else -> null
+                        },
                     )
                 }
             } catch (error: CancellationException) {
@@ -500,9 +652,12 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
                 app.updates.install(file)
             } catch (error: CancellationException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 mutableState.update {
-                    it.copy(updateDownloadProgress = null, updateMessage = "The update could not be downloaded. Try again.")
+                    it.copy(
+                        updateDownloadProgress = null,
+                        updateMessage = error.message ?: "The update could not be downloaded. Try again.",
+                    )
                 }
             }
         }
@@ -510,6 +665,33 @@ internal class WikiToonsViewModel(application: Application) : AndroidViewModel(a
 
     fun dismissUpdateMessage() {
         mutableState.update { it.copy(updateMessage = null) }
+    }
+
+    private fun restoreLocalState() {
+        val saved = app.library.canonicalAll()
+        app.backgroundUpdates.schedule(replace = true)
+        app.downloads.setWifiOnly(preferences.getBoolean("download_wifi_only", false))
+        mutableState.update {
+            it.copy(
+                themeMode = preferences.getString("theme_mode", null).toThemeMode(),
+                readerSettings = app.reading.settings(),
+                reading = app.reading.snapshot(),
+                readingStats = app.readingStats.snapshot(),
+                searchHistory = preferences.searchHistory(),
+                chapterUpdates = app.chapterUpdates.all(),
+                library = saved,
+                savedWorkIndex = SavedWorkIndex(saved),
+                libraryAddedAt = app.library.addedAt(),
+                libraryOrganization = app.libraryOrganization.snapshot(),
+                libraryColumns = preferences.getInt("library_columns", 3).coerceIn(2, 5),
+                showAdultCategory = preferences.getBoolean("show_adult_category", true),
+                backgroundUpdatesEnabled = app.backgroundUpdates.enabled,
+                backgroundUpdatesWifiOnly = app.backgroundUpdates.wifiOnly,
+                downloadsWifiOnly = preferences.getBoolean("download_wifi_only", false),
+            )
+        }
+        refreshDownloadedSeries()
+        refreshStorage()
     }
 
     companion object {

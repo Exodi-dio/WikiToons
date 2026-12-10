@@ -1,5 +1,6 @@
 package app.wikitoons.data
 
+import app.wikitoons.core.model.Chapter
 import app.wikitoons.core.model.ContentRating
 import app.wikitoons.core.model.ExternalId
 import app.wikitoons.core.model.MetadataSource
@@ -8,6 +9,7 @@ import app.wikitoons.core.model.Series
 import app.wikitoons.core.model.SeriesKind
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.Instant
 
 internal fun Series.toJson(): JSONObject = JSONObject()
     .put("id", id)
@@ -56,6 +58,25 @@ internal fun JSONObject.toSeries(): Series = Series(
     },
     popularity = if (has("popularity") && !isNull("popularity")) optLong("popularity") else null,
     rank = if (has("rank") && !isNull("rank")) optInt("rank") else null,
+)
+
+internal fun Chapter.toJson(): JSONObject = JSONObject()
+    .put("id", id)
+    .put("title", title)
+    .put("number", number?.toPlainString())
+    .put("volume", volume)
+    .put("publishedAt", publishedAt?.toEpochMilli())
+    .put("url", url)
+    .put("providerId", providerId)
+
+internal fun JSONObject.toChapter(): Chapter = Chapter(
+    id = getString("id"),
+    title = getString("title"),
+    number = stringOrNull("number")?.toBigDecimalOrNull(),
+    volume = if (has("volume") && !isNull("volume")) optInt("volume") else null,
+    publishedAt = if (has("publishedAt") && !isNull("publishedAt")) Instant.ofEpochMilli(getLong("publishedAt")) else null,
+    url = getString("url"),
+    providerId = stringOrNull("providerId"),
 )
 
 internal fun JSONObject.stringOrNull(name: String): String? = if (has(name) && !isNull(name)) getString(name) else null

@@ -4,8 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,17 +22,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Backup
 import androidx.compose.material.icons.rounded.Brightness6
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LibraryBooks
 import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Button
@@ -47,6 +59,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.wikitoons.BuildConfig
@@ -55,12 +68,17 @@ import app.wikitoons.data.ReaderBackground
 import app.wikitoons.data.ReaderFit
 import app.wikitoons.data.ReaderSettings
 import app.wikitoons.data.ReadingMode
+import java.time.LocalDate
+import java.util.Locale
 
 internal enum class SettingsSection(val title: String) {
     PREFERENCES("Preferences"),
     APPEARANCE("Appearance"),
     READER("Reader"),
     LIBRARY("Library"),
+    UPDATES("Updates"),
+    DOWNLOADS("Downloads"),
+    DATA("Data & backup"),
     ABOUT("About"),
     LICENSES("Licenses"),
 }
@@ -109,6 +127,27 @@ internal fun SettingsScreen(
                 )
                 SettingsDivider()
                 SettingsNavigationRow(
+                    title = "Updates",
+                    subtitle = "Background chapter checks and notifications",
+                    icon = Icons.Rounded.Notifications,
+                    onClick = { onOpenSection(SettingsSection.UPDATES) },
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    title = "Downloads",
+                    subtitle = "Network policy and downloaded storage",
+                    icon = Icons.Rounded.CloudDownload,
+                    onClick = { onOpenSection(SettingsSection.DOWNLOADS) },
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
+                    title = "Data & backup",
+                    subtitle = "Reading statistics, backup and restore",
+                    icon = Icons.Rounded.Backup,
+                    onClick = { onOpenSection(SettingsSection.DATA) },
+                )
+                SettingsDivider()
+                SettingsNavigationRow(
                     title = "About",
                     subtitle = "Updates, version and licenses",
                     icon = Icons.Rounded.Info,
@@ -127,6 +166,13 @@ internal fun SettingsSectionScreen(
     onColumnsChange: (Int) -> Unit,
     onThemeModeChange: (AppThemeMode) -> Unit,
     onReaderSettingsChange: ((ReaderSettings) -> ReaderSettings) -> Unit,
+    onBackgroundUpdatesEnabled: (Boolean) -> Unit,
+    onBackgroundUpdatesWifiOnly: (Boolean) -> Unit,
+    onDownloadsWifiOnly: (Boolean) -> Unit,
+    onDeleteDownloads: (String) -> Unit,
+    onClearStats: () -> Unit,
+    onExportBackup: (Uri) -> Unit,
+    onImportBackup: (Uri) -> Unit,
     onCheckUpdates: () -> Unit,
     onOpenSection: (SettingsSection) -> Unit,
     onBack: () -> Unit,
@@ -257,7 +303,7 @@ internal fun SettingsSectionScreen(
                         SettingsDivider()
                         SettingsToggleRow(
                             title = "Double-tap zoom",
-                            subtitle = "Toggle between fitted and zoomed pages",
+                            subtitle = "Double-tap, pinch and pan around zoomed pages",
                             icon = Icons.Rounded.MenuBook,
                             checked = state.readerSettings.doubleTapZoom,
                             onCheckedChange = { value -> onReaderSettingsChange { it.copy(doubleTapZoom = value) } },
@@ -305,8 +351,120 @@ internal fun SettingsSectionScreen(
                 }
                 item { SettingsNote("This layout applies to every saved-title filter and is kept between app launches.") }
             }
+            SettingsSection.UPDATES -> {
+                item { SettingsCaption("Library checks") }
+                item {
+                    SettingsGroup {
+                        SettingsToggleRow(
+                            title = "Background chapter checks",
+                            subtitle = "Check saved titles periodically without opening WikiToons",
+                            icon = Icons.Rounded.Notifications,
+                            checked = state.backgroundUpdatesEnabled,
+                            onCheckedChange = onBackgroundUpdatesEnabled,
+                        )
+                        SettingsDivider()
+                        SettingsToggleRow(
+                            title = "Unmetered networks only",
+                            subtitle = "Avoid mobile data when checking for chapters",
+                            icon = Icons.Rounded.CloudDownload,
+                            checked = state.backgroundUpdatesWifiOnly,
+                            onCheckedChange = onBackgroundUpdatesWifiOnly,
+                        )
+                    }
+                }
+                item { SettingsNote("Checks run approximately every six hours when the network is available and battery is not low. Exact release times cannot be guaranteed.") }
+            }
+            SettingsSection.DOWNLOADS -> {
+                item { SettingsCaption("Network") }
+                item {
+                    SettingsGroup {
+                        SettingsToggleRow(
+                            title = "Unmetered downloads only",
+                            subtitle = "Pause queued chapters until an unmetered connection is available",
+                            icon = Icons.Rounded.CloudDownload,
+                            checked = state.downloadsWifiOnly,
+                            onCheckedChange = onDownloadsWifiOnly,
+                        )
+                    }
+                }
+                item { SettingsCaption("Storage") }
+                item {
+                    SettingsGroup {
+                        SettingsValueRow(
+                            title = "Downloaded chapters",
+                            value = formatBytes(state.totalDownloadStorage),
+                            icon = Icons.Rounded.Storage,
+                        )
+                    }
+                }
+                val usedTitles = state.library.filter { (state.downloadStorage[it.id] ?: 0) > 0 }
+                if (usedTitles.isEmpty()) {
+                    item { SettingsNote("No downloaded chapters. Partial downloads resume from completed pages, and all packages remain encrypted in app-private storage.") }
+                } else {
+                    items(usedTitles, key = { it.id }) { series ->
+                        SettingsGroup {
+                            SettingsNavigationRow(
+                                title = series.title,
+                                subtitle = "${formatBytes(state.downloadStorage[series.id] ?: 0)} · Delete downloaded chapters",
+                                icon = Icons.Rounded.Delete,
+                                onClick = { onDeleteDownloads(series.id) },
+                            )
+                        }
+                    }
+                    item { SettingsNote("Deleting a title's packages does not remove it from Library or change reading progress.") }
+                }
+            }
+            SettingsSection.DATA -> {
+                item { SettingsCaption("Reading statistics") }
+                item {
+                    SettingsGroup {
+                        SettingsValueRow(
+                            title = "Active reading time",
+                            value = formatReadingDuration(state.readingStats.summary.totalActiveMillis),
+                            icon = Icons.Rounded.MenuBook,
+                        )
+                        SettingsDivider()
+                        SettingsValueRow(
+                            title = "Unique pages read",
+                            value = state.readingStats.summary.totalUniquePages.toString(),
+                            icon = Icons.Rounded.MenuBook,
+                        )
+                        SettingsDivider()
+                        SettingsNavigationRow(
+                            title = "Clear reading statistics",
+                            subtitle = "Keep Library, positions and reading history",
+                            icon = Icons.Rounded.Delete,
+                            onClick = onClearStats,
+                        )
+                    }
+                }
+                item { SettingsCaption("Portable backup") }
+                item {
+                    val exportLauncher = rememberLauncherForActivityResult(
+                        ActivityResultContracts.CreateDocument("application/json"),
+                    ) { uri -> uri?.let(onExportBackup) }
+                    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                        uri?.let(onImportBackup)
+                    }
+                    SettingsGroup {
+                        SettingsNavigationRow(
+                            title = "Export backup",
+                            subtitle = "Library, history, bookmarks, positions, settings and statistics",
+                            icon = Icons.Rounded.Backup,
+                            onClick = { exportLauncher.launch("WikiToons-${LocalDate.now()}.wikitoons.json") },
+                        )
+                        SettingsDivider()
+                        SettingsNavigationRow(
+                            title = "Restore backup",
+                            subtitle = "Replace portable data from a WikiToons backup",
+                            icon = Icons.Rounded.Restore,
+                            onClick = { importLauncher.launch(arrayOf("application/json", "application/octet-stream")) },
+                        )
+                    }
+                }
+                item { SettingsNote("Downloaded chapters, partial downloads, encryption keys and the active download queue are never included. Downloads remain on this device.") }
+            }
             SettingsSection.ABOUT -> {
-                item { AboutIdentity() }
                 item { SettingsCaption("Application") }
                 item {
                     val context = LocalContext.current
@@ -353,7 +511,7 @@ internal fun SettingsSectionScreen(
                         )
                         SettingsDivider()
                         LicenseEntry(
-                            title = "Poppins",
+                            title = "Inter",
                             body = "SIL Open Font License 1.1.",
                         )
                         SettingsDivider()
@@ -438,8 +596,9 @@ private fun SettingsNote(text: String) {
 private fun SettingsGroup(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceContainer,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
         Column { content() }
     }
@@ -496,7 +655,11 @@ private fun SettingsToggleRow(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+        modifier = Modifier.fillMaxWidth().toggleable(
+            value = checked,
+            role = Role.Switch,
+            onValueChange = onCheckedChange,
+        ).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         SettingsIcon(icon)
@@ -509,7 +672,7 @@ private fun SettingsToggleRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -521,7 +684,8 @@ private fun SettingsChoiceRow(
     onClick: () -> Unit,
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable(onClick = onClick)
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -579,6 +743,13 @@ private fun LicenseEntry(title: String, body: String) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+private fun formatBytes(bytes: Long): String {
+    if (bytes <= 0) return "0 MB"
+    val megabytes = bytes / (1024.0 * 1024.0)
+    if (megabytes < 1024) return String.format(Locale.US, if (megabytes < 10) "%.1f MB" else "%.0f MB", megabytes)
+    return String.format(Locale.US, "%.2f GB", megabytes / 1024.0)
 }
 
 private fun openLink(context: Context, url: String) {

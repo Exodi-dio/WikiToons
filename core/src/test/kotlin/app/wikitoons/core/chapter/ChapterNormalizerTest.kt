@@ -77,6 +77,17 @@ class ChapterNormalizerTest {
     }
 
     @Test
+    fun `same numbered specials have distinct stable reading keys`() {
+        val main = chapter("main", "Chapter 12").copy(number = 12.toBigDecimal())
+        val special = chapter("special", "Chapter 12 - Special").copy(number = 12.toBigDecimal())
+        val side = chapter("side", "Chapter 12 - Side Story").copy(number = 12.toBigDecimal())
+
+        assertEquals("12", main.readingKey)
+        assertEquals(3, setOf(main.readingKey, special.readingKey, side.readingKey).size)
+        assertEquals(special.readingKey, special.copy(id = "another-provider").readingKey)
+    }
+
+    @Test
     fun `labelled title number overrides inconsistent provider sequence`() {
         val result = ChapterNormalizer.normalize(
             listOf(
