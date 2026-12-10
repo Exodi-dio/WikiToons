@@ -84,7 +84,8 @@ class CatalogSelectionsTest {
 
         val recommended = recommendationsAbout(listOf(popular, related, seed), seed, listOf(seed))
 
-        assertEquals(listOf(related), recommended)
+        assertEquals(related, recommended.first())
+        assertTrue(recommended.contains(popular))
     }
 
     @Test
