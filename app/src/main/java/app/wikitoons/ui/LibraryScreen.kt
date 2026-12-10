@@ -348,7 +348,7 @@ private fun List<Series>.sortedForLibrary(state: AppUiState): List<Series> = whe
         compareByDescending<Series> { state.reading.startedAt.containsKey(it.id) }
             .thenByDescending { series ->
                 val position = state.reading.positions[series.id]
-                if (position?.pageCount ?: 0 > 0) position!!.page.toFloat() / position.pageCount else 0f
+                if (position != null && position.pageCount > 0) position.page.toFloat() / position.pageCount else 0f
             },
     )
 }
