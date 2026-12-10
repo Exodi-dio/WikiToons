@@ -57,6 +57,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -86,7 +87,6 @@ import app.wikitoons.data.ReadingMode
 import app.wikitoons.data.ReadingPosition
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.snapshotFlow
 
 @Composable
 internal fun ReaderScreen(
@@ -520,7 +520,7 @@ private fun ChapterPager(
             modifier = Modifier.fillMaxSize(),
             beyondViewportPageCount = 1,
             userScrollEnabled = !zoomed,
-            content = content,
+            pageContent = content,
         )
     } else {
         HorizontalPager(
@@ -529,7 +529,7 @@ private fun ChapterPager(
             reverseLayout = settings.mode == ReadingMode.RIGHT_TO_LEFT,
             beyondViewportPageCount = 1,
             userScrollEnabled = !zoomed,
-            content = content,
+            pageContent = content,
         )
     }
 }

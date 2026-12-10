@@ -16,7 +16,6 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.security.MessageDigest
-import java.time.Instant
 
 class JsonCatalogCache(context: Context) : CatalogCache, MappingCache, EditionCache {
     private val root = File(context.filesDir, "catalog_cache")
@@ -145,25 +144,6 @@ class JsonCatalogCache(context: Context) : CatalogCache, MappingCache, EditionCa
         }
     }
 }
-
-private fun Chapter.toJson(): JSONObject = JSONObject()
-    .put("id", id)
-    .put("title", title)
-    .put("number", number?.toPlainString())
-    .put("volume", volume)
-    .put("publishedAt", publishedAt?.toEpochMilli())
-    .put("url", url)
-    .put("providerId", providerId)
-
-private fun JSONObject.toChapter(): Chapter = Chapter(
-    id = getString("id"),
-    title = getString("title"),
-    number = stringOrNull("number")?.toBigDecimalOrNull(),
-    volume = if (has("volume")) optInt("volume") else null,
-    publishedAt = if (has("publishedAt")) Instant.ofEpochMilli(getLong("publishedAt")) else null,
-    url = getString("url"),
-    providerId = stringOrNull("providerId"),
-)
 
 private fun JSONObject.toStringMap(): Map<String, String> = buildMap {
     keys().forEach { key -> put(key, getString(key)) }

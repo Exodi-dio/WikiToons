@@ -52,7 +52,9 @@ internal class ChapterUpdateRefresher(
                 }
             }.map { it.await() }
         }
-        val failed = results.filterIndexed { index, result -> result == null }.mapTo(HashSet()) { library[it].id }
+        val failed = results.mapIndexedNotNullTo(HashSet()) { index, result ->
+            if (result == null) library[index].id else null
+        }
         val refreshed = results.filterNotNull().flatMap { it.second }
         val preserved = previous.filter { it.series.id in failed }
         val updates = (refreshed + preserved).distinctBy { "${it.series.id}:${it.chapter.readingKey}" }
