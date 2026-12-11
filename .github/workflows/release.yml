@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.18
+        default: v0.1.0-alpha.19
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 18
+        default: WikiToons 0.1.0 Alpha 19
 
 permissions:
   contents: write
@@ -47,15 +47,13 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Edge-to-edge navigation, a reference-matched Profile, and sharper chapter pages.
+            Thicker edge-to-edge navigation and an Instagram-style reading profile.
 
-            Rebuilds the bottom dock as an edge-to-edge five-destination bar that follows system navigation insets. Removes the floating card, the Resume strip, and duplicate destination shortcuts.
+            Rebuilds the bottom dock to match the reference: a full-width, edge-to-edge bar with a taller touch area, larger icons, destination labels under every icon, and a clearer selected state. The floating button shown above the reference dock is intentionally left out.
 
-            Reworks Profile around the supplied Instagram reference: a centered Profile bar with one Settings entry, avatar and reader stats header, name, genres and reading-since block, an Edit profile action, five reading highlights, three content tabs, and an edge-to-edge four-column square top-titles grid. Removes the banner, duplicate Updates/Settings/Data controls, avatar glow, and ranked cover overlays.
+            Reworks Profile around the Instagram reference layout, filled with real reading data: a centered reader name with update badge and menu, an avatar with a streak bubble and add-photo badge, Titles / Chapters / Hours counts, genre and reading-since bio lines, handle and add-title pills, a reading dashboard card that opens your insights, Edit profile and Share profile actions, and content tabs with a selected underline over an edge-to-edge three-column grid of your most-read titles. Reading stats and history remain one tab away.
 
-            Fixes featured covers by trying original artwork, the fallback cover, and standard-resolution URLs in sequence instead of abandoning the card after a failed rewrite. Chapter pages now upgrade compressed provider URLs, decode at display width without height-based downsampling, and use smoother sampling while zoomed.
-
-            Preserves source coverage selection, reading statistics, collections, encrypted downloads, background checks, backup/restore, and verified in-app upgrades. Uses the stable update signing identity. Requires Android 8 or newer.
+            Preserves source coverage selection, collections, encrypted downloads, background checks, backup/restore, and verified in-app upgrades. Uses the stable update signing identity. Requires Android 8 or newer.
           files: |
             WikiToons-${{ inputs.tag }}-release.apk
             WikiToons-${{ inputs.tag }}-release.apk.sha256

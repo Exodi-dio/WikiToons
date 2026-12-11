@@ -67,6 +67,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.AlternateEmail
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.Menu
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import app.wikitoons.core.model.Series
 import app.wikitoons.data.ProfileImageKind
 import app.wikitoons.data.ReadingHistoryEntry
@@ -88,6 +104,10 @@ private enum class ProfileTab { TOP_TITLES, STATS, HISTORY }
 internal fun ProfileScreen(
     state: AppUiState,
     onOpenSettings: () -> Unit,
+    onOpenUpdates: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenStats: () -> Unit,
+    onOpenCategory: (String) -> Unit,
     onOpenTitle: (Series) -> Unit,
     onContinue: (ReadingHistoryEntry) -> Unit,
     onDeleteHistory: (Set<String>) -> Unit,
@@ -101,6 +121,52 @@ internal fun ProfileScreen(
     var editingName by remember { mutableStateOf(false) }
     var nameDraft by remember { mutableStateOf(profile.displayName) }
     val dark = LocalAppDarkTheme.current
+    val context = LocalContext.current
+    val unreadUpdates = remember(state.chapterUpdates, state.reading.readChapters) {
+        state.chapterUpdates.count { update ->
+            update.chapter.readingKey !in state.reading.readChapters[update.series.id].orEmpty()
+        }
+    }
+    val profileSlug = remember(profile.displayName) {
+        profile.displayName.lowercase().map { if (it == ' ') '_' else it }
+            .filter { it.isLetterOrDigit() || it == '_' }
+            .take(30)
+            .ifEmpty { "reader" }
+    }
+    val dashboardSubtitle = remember(stats) {
+        val hours = stats.summary.totalActiveMillis / 3_600_000L
+        if (stats.chaptersRead == 0 && hours == 0L) {
+            "Time, streaks and most-read titles, all in one place."
+        } else {
+            buildString {
+                append("${compactNumber(stats.summary.totalUniquePages.toLong())} pages")
+                append(" · ${stats.chaptersRead} chapters")
+                if (hours > 0) append(" · $hours hours")
+                if (stats.summary.currentStreak > 0) append(" · ${stats.summary.currentStreak}-day streak")
+            }
+        }
+    }
+    val openEdit = {
+        nameDraft = profile.displayName
+        editingName = true
+    }
+    val shareProfile = {
+        val hours = stats.summary.totalActiveMillis / 3_600_000L
+        val text = buildString {
+            append("My WikiToons reading profile - ")
+            append(profile.displayName)
+            append(": ${stats.chaptersRead} chapters read")
+            if (hours > 0) append(", $hours hours")
+            if (stats.summary.currentStreak > 0) append(", ${stats.summary.currentStreak}-day streak")
+            append(".")
+        }
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, text)
+            putExtra(Intent.EXTRA_SUBJECT, profile.displayName)
+        }
+        context.startActivity(Intent.createChooser(sendIntent, "Share profile"))
+    }
     val cropLauncher = rememberLauncherForActivityResult(CropImageContract()) { result ->
         if (result.isSuccessful) {
             result.uriContent?.let { onSaveImage(ProfileImageKind.AVATAR, it) }
@@ -129,21 +195,39 @@ internal fun ProfileScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 96.dp),
+        contentPadding = PaddingValues(bottom = 132.dp),
     ) {
-        item { ProfileTopBar(onOpenSettings) }
+        item {
+            ProfileTopBar(
+                displayName = profile.displayName,
+                unreadUpdates = unreadUpdates,
+                onOpenUpdates = onOpenUpdates,
+                onOpenSettings = onOpenSettings,
+                onAdd = onOpenSearch,
+                onClickName = openEdit,
+            )
+        }
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 22.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ProfileAvatar(
-                    avatar = avatar,
-                    modifier = Modifier.size(88.dp),
-                    onClick = startCrop,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    ProfileBubble(
+                        text = if (stats.summary.currentStreak > 0) {
+                            "${stats.summary.currentStreak}-day streak!"
+                        } else {
+                            "Tap + to add your photo"
+                        },
+                    )
+                    ProfileAvatar(
+                        avatar = avatar,
+                        modifier = Modifier.size(88.dp).offset(y = (-10).dp),
+                        onClick = startCrop,
+                    )
+                }
                 Row(
-                    modifier = Modifier.weight(1f).padding(start = 18.dp),
+                    modifier = Modifier.weight(1f).padding(start = 20.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     ProfileCount(state.library.size.toLong(), "Titles")
@@ -153,75 +237,123 @@ internal fun ProfileScreen(
             }
         }
         item {
-            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 14.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
                 Text(
                     profile.displayName,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
-                if (topGenres.isNotEmpty()) {
-                    Text(
-                        topGenres.joinToString(" · "),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                readingSince(state)?.let {
-                    Text(
-                        it,
-                        modifier = Modifier.padding(top = 2.dp),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                OutlinedButton(
-                    onClick = {
-                        nameDraft = profile.displayName
-                        editingName = true
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(36.dp),
-                    shape = RoundedCornerShape(8.dp),
-                    contentPadding = PaddingValues(0.dp),
+                Text(
+                    topGenres.joinToString(" · ").ifEmpty { "Manhwa reader" },
+                    modifier = Modifier.padding(top = 3.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    "#${topGenres.firstOrNull() ?: "manhwa"}",
+                    modifier = Modifier
+                        .padding(top = 1.dp)
+                        .clickable(enabled = topGenres.isNotEmpty()) {
+                            topGenres.firstOrNull()?.let(onOpenCategory)
+                        },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    readingSince(state) ?: "Reading on WikiToons",
+                    modifier = Modifier.padding(top = 1.dp),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Row(
+                    modifier = Modifier.padding(top = 12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("Edit profile", style = MaterialTheme.typography.labelLarge)
+                    ProfilePill(onClick = openEdit) {
+                        Icon(
+                            Icons.Outlined.AlternateEmail,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            "@$profileSlug",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    ProfilePill(onClick = onOpenSearch) {
+                        Icon(
+                            Icons.Outlined.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text("Add title", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                    }
                 }
             }
         }
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
-            ) {
-                ProfileHighlight(
-                    Icons.Outlined.LocalFireDepartment,
-                    "${stats.summary.currentStreak}d",
-                    "Streak",
-                    Modifier.weight(1f),
-                )
-                ProfileHighlight(
-                    Icons.Outlined.Book,
-                    compactNumber(stats.summary.totalUniquePages.toLong()),
-                    "Pages",
-                    Modifier.weight(1f),
-                )
-                ProfileHighlight(
-                    Icons.Outlined.BarChart,
-                    compactNumber(stats.chaptersRead.toLong()),
-                    "Chapters",
-                    Modifier.weight(1f),
-                )
-                ProfileHighlight(
-                    Icons.Outlined.CalendarMonth,
-                    stats.summary.activeDays.toString(),
-                    "Active",
-                    Modifier.weight(1f),
-                )
-                ProfileHighlight(
-                    Icons.Outlined.Download,
-                    compactNumber(state.totalDownloadStorage),
-                    "Saved",
-                    Modifier.weight(1f),
-                )
+            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 12.dp)) {
+                Surface(
+                    onClick = onOpenStats,
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)) {
+                        Text(
+                            "Your reading dashboard",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            dashboardSubtitle,
+                            modifier = Modifier.padding(top = 2.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.padding(top = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Button(
+                        onClick = openEdit,
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text("Edit profile", style = MaterialTheme.typography.labelLarge)
+                    }
+                    Button(
+                        onClick = shareProfile,
+                        modifier = Modifier.weight(1f).height(46.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        contentPadding = PaddingValues(0.dp),
+                    ) {
+                        Text("Share profile", style = MaterialTheme.typography.labelLarge)
+                    }
+                }
             }
         }
         item {
@@ -232,7 +364,7 @@ internal fun ProfileScreen(
                 if (topTitles.isEmpty()) {
                     item { ProfileEmpty("Your most-read titles will appear here.") }
                 } else {
-                    items(topTitles.take(32).chunked(4)) { row ->
+                    items(topTitles.take(36).chunked(3)) { row ->
                         TopTitleRow(row, onOpenTitle)
                     }
                 }
@@ -295,25 +427,86 @@ internal fun ProfileScreen(
 }
 
 @Composable
-private fun ProfileTopBar(onOpenSettings: () -> Unit) {
+private fun ProfileTopBar(
+    displayName: String,
+    unreadUpdates: Int,
+    onOpenUpdates: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onAdd: () -> Unit,
+    onClickName: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .statusBarsPadding()
             .height(52.dp)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            "Profile",
-            style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.SemiBold,
-        )
         IconButton(
-            onClick = onOpenSettings,
-            modifier = Modifier.align(Alignment.CenterEnd),
+            onClick = onAdd,
+            modifier = Modifier.align(Alignment.CenterStart),
         ) {
-            Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+            Icon(Icons.Outlined.Add, contentDescription = "Add a title")
+        }
+        Row(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 104.dp)
+                .clickable(onClick = onClickName),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                displayName,
+                modifier = Modifier.weight(1f, fill = false),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Icon(
+                Icons.Outlined.KeyboardArrowDown,
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box {
+                IconButton(onClick = onOpenUpdates) {
+                    Icon(Icons.Outlined.Notifications, contentDescription = "Updates")
+                }
+                if (unreadUpdates > 0) {
+                    Surface(
+                        shape = CircleShape,
+                        color = Color(0xFFE53935),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(top = 2.dp, end = 2.dp)
+                            .size(17.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Text(
+                                if (unreadUpdates > 99) "99+" else unreadUpdates.toString(),
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+            IconButton(onClick = onOpenSettings) {
+                Icon(Icons.Outlined.Menu, contentDescription = "Settings")
+            }
         }
     }
 }
@@ -349,103 +542,156 @@ private fun profileCropOptions(dark: Boolean): CropImageOptions {
 }
 
 @Composable
+private fun ProfileBubble(text: String) {
+    Surface(
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+    ) {
+        Text(
+            text,
+            modifier = Modifier.widthIn(max = 108.dp).padding(horizontal = 10.dp, vertical = 7.dp),
+            style = MaterialTheme.typography.labelMedium,
+            fontSize = 12.sp,
+            lineHeight = 15.sp,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+@Composable
 private fun ProfileAvatar(
     avatar: ImageBitmap?,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .clip(CircleShape)
-            .clickable(onClick = onClick)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (avatar != null) {
-            Image(
-                bitmap = avatar,
-                contentDescription = "Profile avatar",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        } else {
+    Box(modifier = modifier) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(CircleShape)
+                .clickable(onClick = onClick)
+                .background(MaterialTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (avatar != null) {
+                Image(
+                    bitmap = avatar,
+                    contentDescription = "Profile avatar",
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Icon(
+                    Icons.Outlined.Person,
+                    contentDescription = "Add avatar",
+                    modifier = Modifier.size(38.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(26.dp)
+                .clip(CircleShape)
+                .background(Color.White)
+                .border(2.dp, MaterialTheme.colorScheme.background, CircleShape)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
             Icon(
-                Icons.Outlined.Person,
-                contentDescription = "Add avatar",
-                modifier = Modifier.size(38.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                Icons.Filled.Add,
+                contentDescription = "Add avatar photo",
+                tint = Color.Black,
+                modifier = Modifier.size(16.dp),
             )
         }
+    }
+}
+
+@Composable
+private fun ProfilePill(
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+    content: @Composable RowScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(50.dp),
+        color = Color.Transparent,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            content = content,
+        )
     }
 }
 
 @Composable
 private fun ProfileCount(value: Long, label: String) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(compactNumber(value), style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-}
-
-@Composable
-private fun ProfileHighlight(
-    icon: ImageVector,
-    value: String,
-    label: String,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(58.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                .padding(2.dp)
-                .background(MaterialTheme.colorScheme.background, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
-                Text(value, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
-            }
-        }
+    Column(horizontalAlignment = Alignment.Start) {
+        Text(
+            compactNumber(value),
+            style = MaterialTheme.typography.titleMedium,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.Bold,
+        )
         Text(
             label,
-            modifier = Modifier.padding(top = 4.dp),
-            fontSize = 10.sp,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
         )
     }
 }
 
 @Composable
 private fun ProfileTabs(selected: ProfileTab, onSelect: (ProfileTab) -> Unit) {
-    Column(modifier = Modifier.padding(top = 18.dp)) {
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Row(modifier = Modifier.fillMaxWidth().height(48.dp)) {
-            ProfileTab.entries.forEach { tab ->
-                val icon = when (tab) {
-                    ProfileTab.TOP_TITLES -> Icons.Outlined.GridOn
-                    ProfileTab.STATS -> Icons.Outlined.BarChart
-                    ProfileTab.HISTORY -> Icons.Outlined.History
-                }
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .clickable { onSelect(tab) },
-                    contentAlignment = Alignment.Center,
-                ) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(top = 10.dp).height(52.dp),
+    ) {
+        ProfileTab.entries.forEach { tab ->
+            val icon = when (tab) {
+                ProfileTab.TOP_TITLES -> Icons.Outlined.GridOn
+                ProfileTab.STATS -> Icons.Outlined.BarChart
+                ProfileTab.HISTORY -> Icons.Outlined.History
+            }
+            val description = when (tab) {
+                ProfileTab.TOP_TITLES -> "Top titles"
+                ProfileTab.STATS -> "Reading stats"
+                ProfileTab.HISTORY -> "History"
+            }
+            Box(
+                modifier = Modifier.weight(1f).fillMaxHeight().clickable { onSelect(tab) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         icon,
-                        contentDescription = tab.name.lowercase().replace('_', ' '),
-                        modifier = Modifier.size(24.dp),
+                        contentDescription = description,
+                        modifier = Modifier.size(27.dp),
                         tint = if (selected == tab) {
                             MaterialTheme.colorScheme.onBackground
                         } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                            MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
                         },
+                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 5.dp)
+                            .size(width = 54.dp, height = 2.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(
+                                if (selected == tab) {
+                                    MaterialTheme.colorScheme.onBackground
+                                } else {
+                                    Color.Transparent
+                                },
+                            ),
                     )
                 }
             }
@@ -472,7 +718,7 @@ private fun TopTitleRow(
                 ProviderCover(title.series, Modifier.fillMaxSize())
             }
         }
-        repeat(4 - row.size) { Spacer(Modifier.weight(1f).aspectRatio(1f)) }
+        repeat(3 - row.size) { Spacer(Modifier.weight(1f).aspectRatio(1f)) }
     }
 }
 

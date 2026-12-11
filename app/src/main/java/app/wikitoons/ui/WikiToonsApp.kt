@@ -53,6 +53,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -61,6 +62,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikitoons.WikiToonsApplication
 import app.wikitoons.data.DownloadItem
@@ -365,6 +367,10 @@ private fun MainTabScreen(
         AppTab.PROFILE -> ProfileScreen(
             state = state,
             onOpenSettings = viewModel::openSettings,
+            onOpenUpdates = { viewModel.selectTab(AppTab.UPDATES) },
+            onOpenSearch = { viewModel.selectTab(AppTab.SEARCH) },
+            onOpenStats = viewModel::openStats,
+            onOpenCategory = viewModel::selectCategory,
             onOpenTitle = viewModel::openSeries,
             onContinue = { entry ->
                 viewModel.openReader(entry.series, listOf(entry.chapter), entry.chapter, entry.page)
@@ -461,7 +467,7 @@ private fun AppBottomBar(
     ) {
         Column(modifier = Modifier.navigationBarsPadding()) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
-            Row(modifier = Modifier.fillMaxWidth().height(58.dp)) {
+            Row(modifier = Modifier.fillMaxWidth().height(84.dp)) {
                 AppTab.entries.forEach { tab ->
                     val isSelected = tab == selected
                     val interactionSource = remember(tab) { MutableInteractionSource() }
@@ -485,34 +491,44 @@ private fun AppBottomBar(
                             .semantics { this.selected = isSelected },
                         contentAlignment = Alignment.Center,
                     ) {
-                        if (tab == AppTab.PROFILE && avatarBitmap != null) {
-                            Image(
-                                bitmap = avatarBitmap,
-                                contentDescription = tab.label,
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(CircleShape)
-                                    .then(
-                                        if (isSelected) {
-                                            Modifier.border(1.5.dp, contentColor, CircleShape)
-                                        } else {
-                                            Modifier
-                                        },
-                                    ),
-                                contentScale = ContentScale.Crop,
-                            )
-                        } else {
-                            Icon(
-                                imageVector = when (tab) {
-                                    AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
-                                    AppTab.SEARCH -> Icons.Outlined.Search
-                                    AppTab.LIBRARY -> if (isSelected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
-                                    AppTab.UPDATES -> if (isSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications
-                                    AppTab.PROFILE -> Icons.Outlined.Person
-                                },
-                                contentDescription = tab.label,
-                                modifier = Modifier.size(24.dp),
-                                tint = contentColor,
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            if (tab == AppTab.PROFILE && avatarBitmap != null) {
+                                Image(
+                                    bitmap = avatarBitmap,
+                                    contentDescription = tab.label,
+                                    modifier = Modifier
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .then(
+                                            if (isSelected) {
+                                                Modifier.border(2.dp, contentColor, CircleShape)
+                                            } else {
+                                                Modifier
+                                            },
+                                        ),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            } else {
+                                Icon(
+                                    imageVector = when (tab) {
+                                        AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
+                                        AppTab.SEARCH -> Icons.Outlined.Search
+                                        AppTab.LIBRARY -> if (isSelected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+                                        AppTab.UPDATES -> if (isSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications
+                                        AppTab.PROFILE -> Icons.Outlined.Person
+                                    },
+                                    contentDescription = tab.label,
+                                    modifier = Modifier.size(28.dp),
+                                    tint = contentColor,
+                                )
+                            }
+                            Text(
+                                tab.label,
+                                modifier = Modifier.padding(top = 5.dp),
+                                fontSize = 12.sp,
+                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                color = contentColor,
+                                maxLines = 1,
                             )
                         }
                     }
