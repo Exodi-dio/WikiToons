@@ -94,7 +94,7 @@ internal fun LibraryScreen(
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 112.dp),
+        contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 142.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {

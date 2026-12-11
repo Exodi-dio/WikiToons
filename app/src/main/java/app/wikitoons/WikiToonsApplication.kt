@@ -23,6 +23,7 @@ import app.wikitoons.data.LibraryStore
 import app.wikitoons.data.ReaderRepository
 import app.wikitoons.data.ReadingStatsStore
 import app.wikitoons.data.ReadingStore
+import app.wikitoons.data.ProfileStore
 import app.wikitoons.data.UpdateRepository
 import app.wikitoons.provider.AppCookieJar
 import app.wikitoons.provider.KotatsuProviders
@@ -72,6 +73,8 @@ class WikiToonsApplication : Application() {
         private set
     internal lateinit var backup: BackupRepository
         private set
+    internal lateinit var profile: ProfileStore
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -108,6 +111,7 @@ class WikiToonsApplication : Application() {
         chapterRefresher = ChapterUpdateRefresher(catalog, editions, chapterUpdates, notifications)
         backgroundUpdates = BackgroundUpdateScheduler(this)
         backup = BackupRepository(this)
+        profile = ProfileStore(this)
         backgroundUpdates.schedule()
         applicationScope.launch(Dispatchers.IO) { reader.removeLegacyDownloads() }
         ParsersUpdater(this, httpClient, applicationScope).start()

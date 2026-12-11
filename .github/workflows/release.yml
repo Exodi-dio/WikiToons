@@ -6,11 +6,11 @@ on:
       tag:
         description: Release tag
         required: true
-        default: v0.1.0-alpha.16
+        default: v0.1.0-alpha.17
       title:
         description: Release title
         required: true
-        default: WikiToons 0.1.0 Alpha 16
+        default: WikiToons 0.1.0 Alpha 17
 
 permissions:
   contents: write
@@ -47,15 +47,17 @@ jobs:
           name: ${{ inputs.title }}
           prerelease: true
           body: |
-            Home discovery, source coverage, and visual refinement.
+            Reference-led navigation, a reading Profile, and a quieter poster-first Home.
 
-            Rebuilds Home around Continue Reading, Webtoon Spotlight, mood shortcuts, personalized seed-title recommendations, Trending, New & Noteworthy, Manhua discoveries, and a deduplicated Explore grid. Recommendations now account for library genres, format, creators, ratings, popularity, and reading affinity. General Home remains free of manga-only feed mixing.
+            Rebuilds the navigation dock as one two-zone card with a centered Resume action, a hairline divider, and five equally sized, always-labeled destinations. Active tabs use icon and label emphasis without a nested selection container or clipped text.
 
-            Adds direct mainstream discovery from WEBTOONS_EN, ASURASCANS, FLAMECOMICS, and WEEBCENTRAL, with fresh catalog caching. Chapter resolution now checks every eligible source with bounded concurrency, normalizes and deduplicates each provider's chapters, selects the largest unique chapter set, and uses Webtoon, Asura, Flame Comics, Weeb Central, then remaining sources as the priority order for equivalent coverage.
+            Adds an Instagram-structured reading Profile with editable display name, cropped square avatar and wide banner, an adaptive avatar ring derived from the avatar artwork, saved-title and reading counts, reading highlights, ranked most-read covers, detailed statistics, and recent history. Settings and portable data controls open from Profile. Cropped profile images are included in backups, and older backups remain restorable.
 
-            Applies a restrained 2D-neumorphic visual pass with subtle elevation, layered charcoal dark surfaces, rectangular softly rounded controls, no circular buttons or pills, and a black navigation dock with an inset labeled active tab. Preserves Inter, reading statistics, collections, persistent downloads, backup/restore, background updates, and verified in-app upgrades.
+            Simplifies Home with compact Continue Reading, actionable Featured artwork, Spotlight, Popular by Genre with ranked posters, personalized picks, new releases, and an Explore grid. Removes promotional copy, section counts, cover save badges, search save buttons, and excess rating text. Featured includes working Start Reading and Save actions. Posters use sharper 6dp corners.
 
-            Uses the stable update signing identity and supports direct in-app upgrades. Requires Android 8 or newer.
+            Uses the existing MangaDex, MangaBaka, and AniList metadata clients to enrich visible provider results in the background with English display titles and matched alternate covers. Original provider covers remain fallbacks, explicit cover choices stay locked, and metadata work is bounded and cached.
+
+            Preserves source coverage selection, reading statistics, collections, encrypted downloads, background checks, backup/restore, and verified in-app upgrades. Uses the stable update signing identity. Requires Android 8 or newer.
           files: |
             WikiToons-${{ inputs.tag }}-release.apk
             WikiToons-${{ inputs.tag }}-release.apk.sha256

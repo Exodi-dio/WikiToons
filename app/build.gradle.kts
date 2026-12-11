@@ -15,8 +15,8 @@ android {
         applicationId = "app.wikitoons"
         minSdk = 26
         targetSdk = 36
-        versionCode = 16
-        versionName = "0.1.0-alpha.16"
+        versionCode = 17
+        versionName = "0.1.0-alpha.17"
         buildConfigField(
             "String",
             "PARSERS_BUNDLE_URL",
@@ -91,6 +91,8 @@ dependencies {
     implementation("androidx.work:work-runtime-ktx:2.10.3")
     implementation("io.coil-kt.coil3:coil-compose:3.4.0")
     implementation("io.coil-kt.coil3:coil-network-okhttp:3.4.0")
+    implementation("androidx.palette:palette-ktx:1.0.0")
+    implementation("com.vanniktech:android-image-cropper:4.7.0")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     testImplementation("junit:junit:4.13.2")
 }

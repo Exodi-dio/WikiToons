@@ -51,7 +51,7 @@ internal class BackupRepository(context: Context) {
             }
             restored[name] = parsed
         }
-        if (restored.keys != BACKUP_STORES) throw IOException("Backup is incomplete")
+        if ((BACKUP_STORES - restored.keys).any { it != "profile" }) throw IOException("Backup is incomplete")
         restored.forEach { (name, values) ->
             val editor = appContext.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear()
             values.forEach { (key, value) -> value.write(editor, key) }
@@ -143,6 +143,7 @@ internal class BackupRepository(context: Context) {
             "reading_stats",
             "background_updates",
             "library_organization",
+            "profile",
         )
     }
 }

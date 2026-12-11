@@ -26,10 +26,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.BookmarkBorder
+import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material3.Button
@@ -236,6 +238,15 @@ internal fun SectionHeader(
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
         )
+        if (onClick != null && trailing == null) {
+            IconButton(onClick = onClick, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Outlined.ChevronRight,
+                    contentDescription = "Open $title",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
         if (trailing != null) {
             val interactionSource = remember { MutableInteractionSource() }
             val shape = MaterialTheme.shapes.extraSmall
@@ -405,7 +416,7 @@ internal fun SeriesCard(
     rank: Int? = null,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = MaterialTheme.shapes.medium
+    val shape = RoundedCornerShape(6.dp)
     Column(
         modifier = modifier
             .pressGlow(interactionSource, shape)
@@ -419,20 +430,11 @@ internal fun SeriesCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.72f)
-                .shadow(2.dp, shape)
                 .clip(shape),
         ) {
             ProviderCover(series, Modifier.fillMaxSize())
             if (rank != null) {
                 RankBadge(rank, Modifier.align(Alignment.TopStart).padding(8.dp), onCover = true)
-            }
-            if (showSave || saved) {
-                SaveIconButton(
-                    saved = saved,
-                    onClick = onToggleSave,
-                    onCover = true,
-                    modifier = Modifier.align(Alignment.TopEnd).padding(8.dp),
-                )
             }
         }
         Text(
@@ -443,13 +445,6 @@ internal fun SeriesCard(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        series.score?.let { score ->
-            RatingRow(
-                score = score,
-                modifier = Modifier.padding(start = 2.dp, top = 3.dp),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
     }
 }
 
@@ -517,7 +512,7 @@ internal fun SearchResultCard(
         Row(modifier = Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
             ProviderCover(
                 series,
-                Modifier.width(68.dp).height(92.dp).clip(MaterialTheme.shapes.medium),
+                Modifier.width(68.dp).height(92.dp).clip(RoundedCornerShape(6.dp)),
             )
             Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                 Text(
@@ -531,11 +526,6 @@ internal fun SearchResultCard(
                     RatingRow(score = score, modifier = Modifier.padding(top = 6.dp))
                 }
             }
-            SaveIconButton(
-                saved = saved,
-                onClick = onToggleSave,
-                modifier = Modifier.padding(start = 6.dp),
-            )
         }
     }
 }

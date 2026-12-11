@@ -86,7 +86,9 @@ internal enum class SettingsSection(val title: String) {
 internal fun SettingsScreen(
     state: AppUiState,
     onOpenSection: (SettingsSection) -> Unit,
+    onBack: () -> Unit,
 ) {
+    BackHandler(onBack = onBack)
     val listState = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     LazyColumn(
         state = listState,
@@ -94,7 +96,7 @@ internal fun SettingsScreen(
         contentPadding = PaddingValues(start = 18.dp, end = 18.dp, bottom = 122.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        item { ScreenHeader("Settings") }
+        item { ScreenHeader("Settings", onBack = onBack) }
         item {
             SettingsGroup {
                 SettingsNavigationRow(
@@ -448,7 +450,7 @@ internal fun SettingsSectionScreen(
                     SettingsGroup {
                         SettingsNavigationRow(
                             title = "Export backup",
-                            subtitle = "Library, history, bookmarks, positions, settings and statistics",
+                            subtitle = "Profile, Library, history, bookmarks, positions, settings and statistics",
                             icon = Icons.Rounded.Backup,
                             onClick = { exportLauncher.launch("WikiToons-${LocalDate.now()}.wikitoons.json") },
                         )

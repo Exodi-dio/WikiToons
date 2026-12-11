@@ -11,12 +11,15 @@ object MetadataMerger {
             title = displayTitle,
             alternativeTitles = (primary.allTitles + enrichment.allTitles) - displayTitle,
             synopsis = enrichment.synopsis?.takeIf { it.isNotBlank() } ?: primary.synopsis,
-            coverUrl = if (primary.contentRating == ContentRating.ADULT) {
-                enrichment.coverUrl ?: primary.coverUrl
-            } else {
-                primary.coverUrl ?: enrichment.coverUrl
+            coverUrl = when {
+                primary.coverLocked -> primary.coverUrl
+                else -> enrichment.coverUrl ?: primary.coverUrl
             },
-            coverFallbackUrl = enrichment.coverFallbackUrl ?: primary.coverUrl ?: enrichment.coverUrl,
+            coverFallbackUrl = if (primary.contentRating == ContentRating.ADULT || primary.coverLocked) {
+                enrichment.coverFallbackUrl ?: primary.coverUrl ?: enrichment.coverUrl
+            } else {
+                primary.coverUrl ?: enrichment.coverFallbackUrl ?: primary.coverFallbackUrl ?: enrichment.coverUrl
+            },
             kind = primary.kind.takeIf { it != SeriesKind.UNKNOWN } ?: enrichment.kind,
             contentRating = maxOf(primary.contentRating, enrichment.contentRating),
             genres = primary.genres + enrichment.genres,

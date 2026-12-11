@@ -1,6 +1,7 @@
 package app.wikitoons.ui
 
 import android.app.Activity
+import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
@@ -12,6 +13,8 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -28,6 +31,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -36,11 +40,14 @@ import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -57,11 +64,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +87,7 @@ private sealed interface AppRoute {
     data class Main(val tab: AppTab) : AppRoute
     data class Discover(val category: String) : AppRoute
     data class SettingsPage(val section: SettingsSection) : AppRoute
+    data object Settings : AppRoute
     data object Stats : AppRoute
     data class Title(val series: Series) : AppRoute
     data class Reader(val request: ReaderRequest) : AppRoute
@@ -101,6 +112,7 @@ internal fun WikiToonsApp(
         state.showStats -> AppRoute.Stats
         selectedCategory != null -> AppRoute.Discover(selectedCategory)
         selectedSettingsSection != null -> AppRoute.SettingsPage(selectedSettingsSection)
+        state.showSettings -> AppRoute.Settings
         else -> AppRoute.Main(state.selectedTab)
     }
 
@@ -205,6 +217,11 @@ internal fun WikiToonsApp(
                             }
                         },
                     )
+                    AppRoute.Settings -> SettingsScreen(
+                        state = state,
+                        onOpenSection = viewModel::openSettingsSection,
+                        onBack = viewModel::closeSettings,
+                    )
                     is AppRoute.SettingsPage -> SettingsSectionScreen(
                         section = destination.section,
                         state = state,
@@ -242,8 +259,14 @@ internal fun WikiToonsApp(
                         viewModel.selectTab(AppTab.HOME)
                     }
                 }
+                val resume = state.reading.history.firstOrNull()
                 AppBottomBar(
                     selected = route.tab,
+                    avatar = state.profile.avatar,
+                    resumeEnabled = resume != null,
+                    onResume = {
+                        resume?.let { viewModel.openReader(it.series, listOf(it.chapter), it.chapter, it.page) }
+                    },
                     onSelected = viewModel::selectTab,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -308,6 +331,7 @@ private fun MainTabScreen(
             state = state,
             onOpen = viewModel::openSeries,
             onToggleSave = viewModel::toggleSaved,
+            onStartReading = viewModel::startReading,
             onContinue = { entry ->
                 viewModel.openReader(entry.series, listOf(entry.chapter), entry.chapter, entry.page)
             },
@@ -357,9 +381,19 @@ private fun MainTabScreen(
             onDeleteCollection = viewModel::deleteCollection,
             onExplore = { viewModel.selectTab(AppTab.HOME) },
         )
-        AppTab.SETTINGS -> SettingsScreen(
+        AppTab.PROFILE -> ProfileScreen(
             state = state,
-            onOpenSection = viewModel::openSettingsSection,
+            onOpenSettings = viewModel::openSettings,
+            onOpenData = { viewModel.openSettingsSection(SettingsSection.DATA) },
+            onOpenUpdates = { viewModel.selectTab(AppTab.UPDATES) },
+            onOpenTitle = viewModel::openSeries,
+            onContinue = { entry ->
+                viewModel.openReader(entry.series, listOf(entry.chapter), entry.chapter, entry.page)
+            },
+            onDeleteHistory = viewModel::deleteHistory,
+            onSaveName = viewModel::setProfileName,
+            onSaveImage = viewModel::saveProfileImage,
+            onClearImage = viewModel::clearProfileImage,
         )
     }
 }
@@ -435,6 +469,9 @@ private fun UpdateDialogs(
 @Composable
 private fun AppBottomBar(
     selected: AppTab,
+    avatar: ByteArray?,
+    resumeEnabled: Boolean,
+    onResume: () -> Unit,
     onSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -442,61 +479,92 @@ private fun AppBottomBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 14.dp)
-            .height(70.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = Color(0xFF0B0B0B),
-        border = BorderStroke(1.dp, Color(0xFF272727)),
+            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
+            .height(112.dp),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shadowElevation = 8.dp,
     ) {
-        Row(modifier = Modifier.fillMaxSize().padding(6.dp)) {
-            AppTab.entries.forEach { tab ->
-                val isSelected = tab == selected
-                val interactionSource = remember(tab) { MutableInteractionSource() }
-                val contentColor by animateColorAsState(
-                    targetValue = if (isSelected) Color(0xFFF0F0F0) else Color(0xFF929292),
-                    label = "dock content",
-                )
+        Column(modifier = Modifier.fillMaxSize()) {
+            Box(modifier = Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
                 Surface(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(58.dp)
-                        .pressGlow(interactionSource, RoundedCornerShape(14.dp), Color.White)
-                        .clickable(
-                            interactionSource = interactionSource,
-                            indication = null,
-                            role = Role.Tab,
-                        ) { onSelected(tab) }
-                        .semantics { this.selected = isSelected },
-                    shape = RoundedCornerShape(14.dp),
-                    color = if (isSelected) Color(0xFF292929) else Color.Transparent,
+                    onClick = onResume,
+                    enabled = resumeEnabled,
+                    modifier = Modifier.width(126.dp).height(34.dp),
+                    shape = RoundedCornerShape(percent = 50),
+                    color = if (resumeEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (resumeEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 6.dp),
+                        modifier = Modifier.fillMaxSize(),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(
-                            imageVector = when (tab) {
-                                AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
-                                AppTab.SEARCH -> Icons.Outlined.Search
-                                AppTab.UPDATES -> if (isSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications
-                                AppTab.LIBRARY -> if (isSelected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
-                                AppTab.SETTINGS -> if (isSelected) Icons.Filled.Settings else Icons.Outlined.Settings
-                            },
-                            contentDescription = tab.label,
-                            modifier = Modifier.size(20.dp),
-                            tint = contentColor,
+                        Icon(Icons.Outlined.AutoStories, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Text(
+                            "Resume",
+                            modifier = Modifier.padding(start = 7.dp),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
                         )
-                        if (isSelected) {
-                            Text(
-                                tab.label,
-                                modifier = Modifier.padding(start = 5.dp),
-                                color = contentColor,
-                                fontSize = 10.sp,
-                                maxLines = 1,
+                    }
+                }
+            }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 4.dp)) {
+                AppTab.entries.forEach { tab ->
+                    val isSelected = tab == selected
+                    val interactionSource = remember(tab) { MutableInteractionSource() }
+                    val contentColor by animateColorAsState(
+                        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        label = "dock content",
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxSize()
+                            .clickable(
+                                interactionSource = interactionSource,
+                                indication = null,
+                                role = Role.Tab,
+                            ) { onSelected(tab) }
+                            .semantics { this.selected = isSelected }
+                            .padding(top = 7.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        if (tab == AppTab.PROFILE && avatar != null) {
+                            val bitmap = remember(avatar) { BitmapFactory.decodeByteArray(avatar, 0, avatar.size)?.asImageBitmap() }
+                            if (bitmap != null) {
+                                Image(
+                                    bitmap = bitmap,
+                                    contentDescription = tab.label,
+                                    modifier = Modifier.size(22.dp).clip(CircleShape),
+                                    contentScale = ContentScale.Crop,
+                                )
+                            }
+                        } else {
+                            Icon(
+                                imageVector = when (tab) {
+                                    AppTab.HOME -> if (isSelected) Icons.Filled.Home else Icons.Outlined.Home
+                                    AppTab.SEARCH -> Icons.Outlined.Search
+                                    AppTab.LIBRARY -> if (isSelected) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder
+                                    AppTab.UPDATES -> if (isSelected) Icons.Filled.Notifications else Icons.Outlined.Notifications
+                                    AppTab.PROFILE -> Icons.Outlined.Person
+                                },
+                                contentDescription = tab.label,
+                                modifier = Modifier.size(21.dp),
+                                tint = contentColor,
                             )
                         }
+                        Text(
+                            tab.label,
+                            modifier = Modifier.padding(top = 3.dp),
+                            color = contentColor,
+                            fontSize = 10.sp,
+                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
+                            maxLines = 1,
+                        )
                     }
                 }
             }
@@ -512,6 +580,7 @@ private fun navigationDirection(initial: AppRoute, target: AppRoute): Int {
         is AppRoute.Main -> 0
         is AppRoute.Discover -> 1
         is AppRoute.SettingsPage -> if (section == SettingsSection.LICENSES) 2 else 1
+        AppRoute.Settings -> 1
         AppRoute.Stats -> 1
         is AppRoute.Title -> 2
         is AppRoute.Reader -> 3
@@ -524,6 +593,7 @@ private val AppRoute.stateKey: String
         is AppRoute.Main -> "main:${tab.name}"
         is AppRoute.Discover -> "discover:$category"
         is AppRoute.SettingsPage -> "settings:${section.name}"
+        AppRoute.Settings -> "settings"
         AppRoute.Stats -> "stats"
         is AppRoute.Title -> "title:${series.id}"
         is AppRoute.Reader -> "reader:${request.series.id}:${request.initialChapter.readingKey}"
@@ -532,8 +602,8 @@ private val AppRoute.stateKey: String
 private val AppTab.label: String
     get() = when (this) {
         AppTab.HOME -> "Home"
-        AppTab.SEARCH -> "Search"
-        AppTab.UPDATES -> "Updates"
+        AppTab.SEARCH -> "Browse"
         AppTab.LIBRARY -> "Library"
-        AppTab.SETTINGS -> "Settings"
+        AppTab.UPDATES -> "Updates"
+        AppTab.PROFILE -> "Profile"
     }

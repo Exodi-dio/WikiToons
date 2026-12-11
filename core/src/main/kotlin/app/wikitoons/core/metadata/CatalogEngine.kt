@@ -171,6 +171,14 @@ class CatalogEngine(
             return null
         }
         try {
+            mangaDex.search(series.title, includeAdult = true)
+                .firstOrNull { candidate -> CatalogDeduplicator.deduplicate(listOf(series, candidate)).size == 1 }
+                ?.let { return it }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+        }
+        try {
             mangaBaka.search(series.title, includeAdult = true)
                 .firstOrNull { candidate -> CatalogDeduplicator.deduplicate(listOf(series, candidate)).size == 1 }
                 ?.let { return it }

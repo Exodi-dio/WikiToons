@@ -21,8 +21,22 @@ class MetadataMergerTest {
     }
 
     @Test
-    fun `does not replace existing api artwork during enrichment`() {
+    fun `prefers matched english artwork and keeps provider artwork as fallback`() {
         val primary = Series(id = "one", title = "Title", coverUrl = "https://example.test/original.jpg")
+        val enrichment = Series(id = "two", title = "Title", coverUrl = "https://example.test/replacement.jpg")
+        val merged = MetadataMerger.merge(primary, enrichment)
+        assertEquals("https://example.test/replacement.jpg", merged.coverUrl)
+        assertEquals("https://example.test/original.jpg", merged.coverFallbackUrl)
+    }
+
+    @Test
+    fun `keeps explicitly selected artwork during enrichment`() {
+        val primary = Series(
+            id = "one",
+            title = "Title",
+            coverUrl = "https://example.test/original.jpg",
+            coverLocked = true,
+        )
         val enrichment = Series(id = "two", title = "Title", coverUrl = "https://example.test/replacement.jpg")
         assertEquals("https://example.test/original.jpg", MetadataMerger.merge(primary, enrichment).coverUrl)
     }
