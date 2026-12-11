@@ -13,6 +13,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.defaultMinSize
@@ -62,6 +63,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -70,6 +72,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -85,6 +89,10 @@ import app.wikitoons.data.ReaderSettings
 import app.wikitoons.data.ReadingMode
 import app.wikitoons.data.ReadingPosition
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.size.Dimension
+import coil3.size.Precision
+import coil3.size.Size
 import kotlinx.coroutines.delay
 
 @Composable
@@ -551,12 +559,14 @@ private fun ReaderPageImage(
     var targetZoom by remember(page.url) { mutableStateOf(1f) }
     var pan by remember(page.url) { mutableStateOf(Offset.Zero) }
     val zoom by animateFloatAsState(targetZoom, label = "reader zoom")
+    val context = LocalContext.current
+    val density = LocalDensity.current
     LaunchedEffect(page.url) {
         failed = false
         bytes = runCatching { app.reader.pageBytes(request.series, chapter, page, index) }.getOrNull()
         failed = bytes == null
     }
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (settings.mode.isContinuous) Modifier.wrapContentHeight() else Modifier.fillMaxSize())
@@ -593,9 +603,23 @@ private fun ReaderPageImage(
             },
         contentAlignment = Alignment.Center,
     ) {
+        val widthPx = if (maxWidth.value.isFinite()) {
+            with(density) { maxWidth.roundToPx() }.coerceAtLeast(1)
+        } else {
+            0
+        }
+        val pageRequest = remember(bytes, widthPx) {
+            bytes?.let {
+                ImageRequest.Builder(context)
+                    .data(it)
+                    .size(if (widthPx > 0) Size(widthPx, Dimension.Undefined) else Size.ORIGINAL)
+                    .precision(Precision.INEXACT)
+                    .build()
+            }
+        }
         when {
-            bytes != null -> AsyncImage(
-                model = bytes,
+            pageRequest != null -> AsyncImage(
+                model = pageRequest,
                 contentDescription = "Page ${index + 1}",
                 modifier = Modifier
                     .then(if (settings.mode.isContinuous) Modifier.fillMaxWidth() else Modifier.fillMaxSize())
@@ -610,6 +634,7 @@ private fun ReaderPageImage(
                     settings.mode.isContinuous -> ContentScale.FillWidth
                     else -> ContentScale.Fit
                 },
+                filterQuality = FilterQuality.Medium,
             )
             failed -> Text("Page unavailable", color = contentColor, style = MaterialTheme.typography.bodyMedium)
             showLoading -> CircularProgressIndicator(modifier = Modifier.size(28.dp), color = contentColor, strokeWidth = 2.dp)

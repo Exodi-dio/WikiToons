@@ -5,48 +5,39 @@ import android.graphics.BitmapFactory
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -63,18 +54,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wikitoons.WikiToonsApplication
 import app.wikitoons.data.DownloadItem
@@ -259,14 +245,9 @@ internal fun WikiToonsApp(
                         viewModel.selectTab(AppTab.HOME)
                     }
                 }
-                val resume = state.reading.history.firstOrNull()
                 AppBottomBar(
                     selected = route.tab,
                     avatar = state.profile.avatar,
-                    resumeEnabled = resume != null,
-                    onResume = {
-                        resume?.let { viewModel.openReader(it.series, listOf(it.chapter), it.chapter, it.page) }
-                    },
                     onSelected = viewModel::selectTab,
                     modifier = Modifier.align(Alignment.BottomCenter),
                 )
@@ -384,8 +365,6 @@ private fun MainTabScreen(
         AppTab.PROFILE -> ProfileScreen(
             state = state,
             onOpenSettings = viewModel::openSettings,
-            onOpenData = { viewModel.openSettingsSection(SettingsSection.DATA) },
-            onOpenUpdates = { viewModel.selectTab(AppTab.UPDATES) },
             onOpenTitle = viewModel::openSeries,
             onContinue = { entry ->
                 viewModel.openReader(entry.series, listOf(entry.chapter), entry.chapter, entry.page)
@@ -470,79 +449,58 @@ private fun UpdateDialogs(
 private fun AppBottomBar(
     selected: AppTab,
     avatar: ByteArray?,
-    resumeEnabled: Boolean,
-    onResume: () -> Unit,
     onSelected: (AppTab) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val avatarBitmap = remember(avatar) {
+        avatar?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
+    }
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp)
-            .height(112.dp),
-        shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 8.dp,
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.background,
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Box(modifier = Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
-                Surface(
-                    onClick = onResume,
-                    enabled = resumeEnabled,
-                    modifier = Modifier.width(126.dp).height(34.dp),
-                    shape = RoundedCornerShape(percent = 50),
-                    color = if (resumeEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-                    contentColor = if (resumeEnabled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Outlined.AutoStories, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text(
-                            "Resume",
-                            modifier = Modifier.padding(start = 7.dp),
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                    }
-                }
-            }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(modifier = Modifier.fillMaxWidth().weight(1f).padding(horizontal = 4.dp)) {
+        Column(modifier = Modifier.navigationBarsPadding()) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+            Row(modifier = Modifier.fillMaxWidth().height(58.dp)) {
                 AppTab.entries.forEach { tab ->
                     val isSelected = tab == selected
                     val interactionSource = remember(tab) { MutableInteractionSource() }
                     val contentColor by animateColorAsState(
-                        targetValue = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                        targetValue = if (isSelected) {
+                            MaterialTheme.colorScheme.onSurface
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                         label = "dock content",
                     )
-                    Column(
+                    Box(
                         modifier = Modifier
                             .weight(1f)
-                            .fillMaxSize()
+                            .fillMaxHeight()
                             .clickable(
                                 interactionSource = interactionSource,
                                 indication = null,
                                 role = Role.Tab,
                             ) { onSelected(tab) }
-                            .semantics { this.selected = isSelected }
-                            .padding(top = 7.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
+                            .semantics { this.selected = isSelected },
+                        contentAlignment = Alignment.Center,
                     ) {
-                        if (tab == AppTab.PROFILE && avatar != null) {
-                            val bitmap = remember(avatar) { BitmapFactory.decodeByteArray(avatar, 0, avatar.size)?.asImageBitmap() }
-                            if (bitmap != null) {
-                                Image(
-                                    bitmap = bitmap,
-                                    contentDescription = tab.label,
-                                    modifier = Modifier.size(22.dp).clip(CircleShape),
-                                    contentScale = ContentScale.Crop,
-                                )
-                            }
+                        if (tab == AppTab.PROFILE && avatarBitmap != null) {
+                            Image(
+                                bitmap = avatarBitmap,
+                                contentDescription = tab.label,
+                                modifier = Modifier
+                                    .size(26.dp)
+                                    .clip(CircleShape)
+                                    .then(
+                                        if (isSelected) {
+                                            Modifier.border(1.5.dp, contentColor, CircleShape)
+                                        } else {
+                                            Modifier
+                                        },
+                                    ),
+                                contentScale = ContentScale.Crop,
+                            )
                         } else {
                             Icon(
                                 imageVector = when (tab) {
@@ -553,18 +511,10 @@ private fun AppBottomBar(
                                     AppTab.PROFILE -> Icons.Outlined.Person
                                 },
                                 contentDescription = tab.label,
-                                modifier = Modifier.size(21.dp),
+                                modifier = Modifier.size(24.dp),
                                 tint = contentColor,
                             )
                         }
-                        Text(
-                            tab.label,
-                            modifier = Modifier.padding(top = 3.dp),
-                            color = contentColor,
-                            fontSize = 10.sp,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                            maxLines = 1,
-                        )
                     }
                 }
             }

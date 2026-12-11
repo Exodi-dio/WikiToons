@@ -8,7 +8,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -30,23 +32,27 @@ internal fun ProviderCover(
     modifier: Modifier,
     highResolution: Boolean = false,
 ) {
-    val coverUrl = series.coverUrl?.let { if (highResolution) it.replace(".512.jpg", ".jpg") else it }
-    val fallbackUrl = series.coverFallbackUrl?.let { if (highResolution) it.replace(".512.jpg", ".jpg") else it }
-    var useFallback by remember(series.id, coverUrl, fallbackUrl) {
-        mutableStateOf(coverUrl == null && fallbackUrl != null)
+    val candidates = remember(series.id, series.coverUrl, series.coverFallbackUrl, highResolution) {
+        providerCoverCandidates(series.coverUrl, series.coverFallbackUrl, highResolution)
     }
-    var failed by remember(series.id, coverUrl, fallbackUrl) { mutableStateOf(false) }
-    val model = if (useFallback) fallbackUrl else coverUrl
+    var candidateIndex by remember(candidates) { mutableIntStateOf(0) }
+    var failed by remember(candidates) { mutableStateOf(candidates.isEmpty()) }
+    val model = candidates.getOrNull(candidateIndex)
     var loaded by remember(model) { mutableStateOf(false) }
     val context = LocalContext.current
     val request = remember<ImageRequest?>(model, highResolution) {
         model?.let {
             ImageRequest.Builder(context)
                 .data(it)
-                .size(if (highResolution) Size(768, 1152) else Size(256, 384))
+                .size(if (highResolution) Size(900, 1350) else Size(512, 768))
                 .crossfade(140)
                 .build()
         }
+    }
+
+    LaunchedEffect(model) {
+        loaded = false
+        failed = model == null
     }
 
     Box(
@@ -72,8 +78,8 @@ internal fun ProviderCover(
                 contentScale = ContentScale.Crop,
                 onSuccess = { loaded = true },
                 onError = {
-                    if (!useFallback && series.coverFallbackUrl != null) {
-                        useFallback = true
+                    if (candidateIndex < candidates.lastIndex) {
+                        candidateIndex += 1
                     } else {
                         failed = true
                     }
@@ -81,4 +87,35 @@ internal fun ProviderCover(
             )
         }
     }
+}
+
+internal fun providerCoverCandidates(
+    coverUrl: String?,
+    fallbackUrl: String?,
+    highResolution: Boolean,
+): List<String> = buildList {
+    val originals = listOfNotNull(coverUrl, fallbackUrl).filter { it.isNotBlank() }.distinct()
+    if (highResolution) {
+        originals.mapTo(this, ::highResolutionCoverUrl)
+    }
+    addAll(originals)
+}.distinct()
+
+private val appendedSizeSuffix = Regex(
+    "\\.([A-Za-z0-9]{2,8})\\.(?:256|512|1024)\\.(?:jpg|jpeg|png|webp)$",
+    RegexOption.IGNORE_CASE,
+)
+private val placedSizeSuffix = Regex(
+    "\\.(?:256|512|1024)(\\.(?:jpg|jpeg|png|webp))$",
+    RegexOption.IGNORE_CASE,
+)
+
+internal fun highResolutionCoverUrl(url: String): String {
+    appendedSizeSuffix.find(url)?.let { match ->
+        return url.replaceRange(match.range, ".${match.groupValues[1]}")
+    }
+    placedSizeSuffix.find(url)?.let { match ->
+        return url.replaceRange(match.range, match.groupValues[1])
+    }
+    return url
 }

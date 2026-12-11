@@ -51,7 +51,9 @@ internal class ReaderRepository(
             ?: throw IOException("This chapter is unavailable")
         val gateway = gateways.firstOrNull { it.providerId == mapping.providerId }
             ?: throw IOException("This chapter is unavailable")
-        val pages = gateway.pages(mapping, chapter).map { ReaderPage(it.url, mapping.providerId) }
+        val pages = gateway.pages(mapping, chapter).map {
+            ReaderPage(highQualityPageUrl(it.url), mapping.providerId)
+        }
         if (pages.isEmpty()) throw IOException("No pages available")
         pagesCache[key] = pages
         pages

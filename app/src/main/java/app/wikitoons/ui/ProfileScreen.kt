@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -29,24 +28,18 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Book
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.CameraAlt
 import androidx.compose.material.icons.outlined.ChevronRight
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Download
-import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.GridOn
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LocalFireDepartment
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -57,7 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,11 +58,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -79,7 +67,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.palette.graphics.Palette
 import app.wikitoons.core.model.Series
 import app.wikitoons.data.ProfileImageKind
 import app.wikitoons.data.ReadingHistoryEntry
@@ -88,8 +75,6 @@ import com.canhub.cropper.CropImageContract
 import com.canhub.cropper.CropImageContractOptions
 import com.canhub.cropper.CropImageOptions
 import com.canhub.cropper.CropImageView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -103,8 +88,6 @@ private enum class ProfileTab { TOP_TITLES, STATS, HISTORY }
 internal fun ProfileScreen(
     state: AppUiState,
     onOpenSettings: () -> Unit,
-    onOpenData: () -> Unit,
-    onOpenUpdates: () -> Unit,
     onOpenTitle: (Series) -> Unit,
     onContinue: (ReadingHistoryEntry) -> Unit,
     onDeleteHistory: (Set<String>) -> Unit,
@@ -117,40 +100,21 @@ internal fun ProfileScreen(
     var selectedTab by rememberSaveable { mutableStateOf(ProfileTab.TOP_TITLES) }
     var editingName by remember { mutableStateOf(false) }
     var nameDraft by remember { mutableStateOf(profile.displayName) }
-    var cropKind by remember { mutableStateOf(ProfileImageKind.AVATAR) }
     val dark = LocalAppDarkTheme.current
     val cropLauncher = rememberLauncherForActivityResult(CropImageContract()) { result ->
         if (result.isSuccessful) {
-            result.uriContent?.let { onSaveImage(cropKind, it) }
+            result.uriContent?.let { onSaveImage(ProfileImageKind.AVATAR, it) }
         }
     }
-    val startCrop: (ProfileImageKind) -> Unit = { kind ->
-        cropKind = kind
+    val startCrop = {
         cropLauncher.launch(
             CropImageContractOptions(
                 uri = null,
-                cropImageOptions = profileCropOptions(kind, dark),
+                cropImageOptions = profileCropOptions(dark),
             ),
         )
     }
     val avatar = rememberImage(profile.avatar, profile.revision)
-    val banner = rememberImage(profile.banner, profile.revision)
-    val defaultAccent = MaterialTheme.colorScheme.outline
-    var avatarAccent by remember { mutableStateOf(defaultAccent) }
-    LaunchedEffect(avatar, defaultAccent) {
-        avatarAccent = if (avatar == null) {
-            defaultAccent
-        } else {
-            withContext(Dispatchers.Default) {
-                val palette = Palette.from(avatar.asAndroidBitmap()).generate()
-                val swatch = palette.vibrantSwatch
-                    ?: palette.lightVibrantSwatch
-                    ?: palette.dominantSwatch
-                    ?: palette.mutedSwatch
-                swatch?.rgb?.let(::Color) ?: defaultAccent
-            }
-        }
-    }
     val topTitles = remember(stats.titles) {
         stats.titles.sortedWith(
             compareByDescending<TitleReadingStats> { it.activeMillis }
@@ -165,48 +129,21 @@ internal fun ProfileScreen(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 132.dp),
+        contentPadding = PaddingValues(bottom = 96.dp),
     ) {
+        item { ProfileTopBar(onOpenSettings) }
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    profile.displayName,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                IconButton(onClick = onOpenUpdates) {
-                    Icon(Icons.Outlined.Notifications, contentDescription = "Updates")
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Icon(Icons.Outlined.Settings, contentDescription = "Settings")
-                }
-            }
-        }
-        item {
-            ProfileBanner(
-                banner = banner,
-                onClick = { startCrop(ProfileImageKind.BANNER) },
-            )
-        }
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.Top,
             ) {
                 ProfileAvatar(
                     avatar = avatar,
-                    accent = avatarAccent,
-                    modifier = Modifier.offset(y = (-34).dp),
-                    onClick = { startCrop(ProfileImageKind.AVATAR) },
+                    modifier = Modifier.size(88.dp),
+                    onClick = startCrop,
                 )
                 Row(
-                    modifier = Modifier.weight(1f).padding(top = 12.dp),
+                    modifier = Modifier.weight(1f).padding(start = 18.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly,
                 ) {
                     ProfileCount(state.library.size.toLong(), "Titles")
@@ -216,23 +153,12 @@ internal fun ProfileScreen(
             }
         }
         item {
-            Column(modifier = Modifier.padding(horizontal = 16.dp).offset(y = (-20).dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        profile.displayName,
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                    )
-                    IconButton(
-                        onClick = {
-                            nameDraft = profile.displayName
-                            editingName = true
-                        },
-                        modifier = Modifier.size(32.dp),
-                    ) {
-                        Icon(Icons.Outlined.Edit, contentDescription = "Edit display name", modifier = Modifier.size(16.dp))
-                    }
-                }
+            Column(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 14.dp)) {
+                Text(
+                    profile.displayName,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                )
                 if (topGenres.isNotEmpty()) {
                     Text(
                         topGenres.joinToString(" · "),
@@ -248,41 +174,54 @@ internal fun ProfileScreen(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                OutlinedButton(
+                    onClick = {
+                        nameDraft = profile.displayName
+                        editingName = true
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp).height(36.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    contentPadding = PaddingValues(0.dp),
                 ) {
-                    Button(
-                        onClick = onOpenSettings,
-                        modifier = Modifier.weight(1f).height(44.dp),
-                        shape = MaterialTheme.shapes.small,
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant,
-                            contentColor = MaterialTheme.colorScheme.onSurface,
-                        ),
-                    ) {
-                        Text("Settings")
-                    }
-                    OutlinedButton(
-                        onClick = onOpenData,
-                        modifier = Modifier.size(44.dp),
-                        shape = MaterialTheme.shapes.small,
-                        contentPadding = PaddingValues(0.dp),
-                    ) {
-                        Icon(Icons.Outlined.Backup, contentDescription = "Data and backup", modifier = Modifier.size(20.dp))
-                    }
+                    Text("Edit profile", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
         item {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
-                ProfileHighlight(Icons.Outlined.LocalFireDepartment, "${stats.summary.currentStreak}d", "Streak")
-                ProfileHighlight(Icons.Outlined.Book, compactNumber(stats.summary.totalUniquePages.toLong()), "Pages")
-                ProfileHighlight(Icons.Outlined.CalendarMonth, stats.summary.activeDays.toString(), "Active days")
-                ProfileHighlight(Icons.Outlined.Download, compactNumber(state.totalDownloadStorage), "Saved")
+                ProfileHighlight(
+                    Icons.Outlined.LocalFireDepartment,
+                    "${stats.summary.currentStreak}d",
+                    "Streak",
+                    Modifier.weight(1f),
+                )
+                ProfileHighlight(
+                    Icons.Outlined.Book,
+                    compactNumber(stats.summary.totalUniquePages.toLong()),
+                    "Pages",
+                    Modifier.weight(1f),
+                )
+                ProfileHighlight(
+                    Icons.Outlined.BarChart,
+                    compactNumber(stats.chaptersRead.toLong()),
+                    "Chapters",
+                    Modifier.weight(1f),
+                )
+                ProfileHighlight(
+                    Icons.Outlined.CalendarMonth,
+                    stats.summary.activeDays.toString(),
+                    "Active",
+                    Modifier.weight(1f),
+                )
+                ProfileHighlight(
+                    Icons.Outlined.Download,
+                    compactNumber(state.totalDownloadStorage),
+                    "Saved",
+                    Modifier.weight(1f),
+                )
             }
         }
         item {
@@ -293,8 +232,8 @@ internal fun ProfileScreen(
                 if (topTitles.isEmpty()) {
                     item { ProfileEmpty("Your most-read titles will appear here.") }
                 } else {
-                    items(topTitles.take(30).chunked(3)) { row ->
-                        TopTitleRow(row, topTitles, onOpenTitle)
+                    items(topTitles.take(32).chunked(4)) { row ->
+                        TopTitleRow(row, onOpenTitle)
                     }
                 }
             }
@@ -330,17 +269,15 @@ internal fun ProfileScreen(
                         singleLine = true,
                         label = { Text("Display name") },
                     )
+                    TextButton(onClick = {
+                        editingName = false
+                        startCrop()
+                    }) { Text("Change avatar") }
                     if (profile.avatar != null) {
                         TextButton(onClick = {
                             onClearImage(ProfileImageKind.AVATAR)
                             editingName = false
                         }) { Text("Remove avatar") }
-                    }
-                    if (profile.banner != null) {
-                        TextButton(onClick = {
-                            onClearImage(ProfileImageKind.BANNER)
-                            editingName = false
-                        }) { Text("Remove banner") }
                     }
                 }
             },
@@ -358,25 +295,49 @@ internal fun ProfileScreen(
 }
 
 @Composable
+private fun ProfileTopBar(onOpenSettings: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .height(52.dp)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            "Profile",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.SemiBold,
+        )
+        IconButton(
+            onClick = onOpenSettings,
+            modifier = Modifier.align(Alignment.CenterEnd),
+        ) {
+            Icon(Icons.Outlined.Settings, contentDescription = "Settings")
+        }
+    }
+}
+
+@Composable
 private fun rememberImage(bytes: ByteArray?, revision: Long): ImageBitmap? = remember(bytes, revision) {
     bytes?.let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() }
 }
 
-private fun profileCropOptions(kind: ProfileImageKind, dark: Boolean): CropImageOptions {
+private fun profileCropOptions(dark: Boolean): CropImageOptions {
     val background = if (dark) android.graphics.Color.rgb(13, 13, 13) else android.graphics.Color.rgb(238, 238, 238)
     val foreground = if (dark) android.graphics.Color.WHITE else android.graphics.Color.BLACK
     return CropImageOptions(
         imageSourceIncludeCamera = false,
-        cropShape = if (kind == ProfileImageKind.AVATAR) CropImageView.CropShape.OVAL else CropImageView.CropShape.RECTANGLE,
+        cropShape = CropImageView.CropShape.OVAL,
         guidelines = CropImageView.Guidelines.ON,
         fixAspectRatio = true,
-        aspectRatioX = if (kind == ProfileImageKind.AVATAR) 1 else 3,
+        aspectRatioX = 1,
         aspectRatioY = 1,
-        activityTitle = if (kind == ProfileImageKind.AVATAR) "Crop avatar" else "Crop banner",
+        activityTitle = "Crop avatar",
         outputCompressFormat = android.graphics.Bitmap.CompressFormat.JPEG,
-        outputCompressQuality = 88,
-        outputRequestWidth = if (kind == ProfileImageKind.AVATAR) 512 else 1200,
-        outputRequestHeight = if (kind == ProfileImageKind.AVATAR) 512 else 400,
+        outputCompressQuality = 90,
+        outputRequestWidth = 512,
+        outputRequestHeight = 512,
         outputRequestSizeOptions = CropImageView.RequestSizeOptions.RESIZE_INSIDE,
         activityBackgroundColor = background,
         toolbarColor = background,
@@ -388,56 +349,13 @@ private fun profileCropOptions(kind: ProfileImageKind, dark: Boolean): CropImage
 }
 
 @Composable
-private fun ProfileBanner(banner: ImageBitmap?, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier.fillMaxWidth().height(132.dp).clickable(onClick = onClick)
-            .background(MaterialTheme.colorScheme.surfaceVariant),
-        contentAlignment = Alignment.Center,
-    ) {
-        if (banner != null) {
-            Image(
-                bitmap = banner,
-                contentDescription = "Profile banner",
-                modifier = Modifier.fillMaxSize(),
-                contentScale = ContentScale.Crop,
-            )
-        } else {
-            Text(
-                "Add banner",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Surface(
-            modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
-            shape = MaterialTheme.shapes.small,
-            color = Color.Black.copy(alpha = 0.62f),
-            contentColor = Color.White,
-        ) {
-            Icon(
-                Icons.Outlined.CameraAlt,
-                contentDescription = "Change banner",
-                modifier = Modifier.padding(8.dp).size(17.dp),
-            )
-        }
-    }
-}
-
-@Composable
 private fun ProfileAvatar(
     avatar: ImageBitmap?,
-    accent: Color,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    val ring = Brush.sweepGradient(listOf(accent, accent.copy(alpha = 0.38f), accent))
     Box(
-        modifier = modifier.padding(start = 2.dp).size(102.dp)
-            .shadow(10.dp, CircleShape, ambientColor = accent, spotColor = accent)
-            .background(MaterialTheme.colorScheme.background, CircleShape)
-            .padding(4.dp)
-            .background(ring, CircleShape)
-            .padding(3.dp)
+        modifier = modifier
             .clip(CircleShape)
             .clickable(onClick = onClick)
             .background(MaterialTheme.colorScheme.surfaceVariant),
@@ -454,7 +372,7 @@ private fun ProfileAvatar(
             Icon(
                 Icons.Outlined.Person,
                 contentDescription = "Add avatar",
-                modifier = Modifier.size(42.dp),
+                modifier = Modifier.size(38.dp),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
@@ -470,25 +388,30 @@ private fun ProfileCount(value: Long, label: String) {
 }
 
 @Composable
-private fun ProfileHighlight(icon: ImageVector, value: String, label: String) {
-    Column(
-        modifier = Modifier.width(82.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+private fun ProfileHighlight(
+    icon: ImageVector,
+    value: String,
+    label: String,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            modifier = Modifier.size(64.dp).background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
-                .padding(3.dp).background(MaterialTheme.colorScheme.background, CircleShape),
+            modifier = Modifier
+                .size(58.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape)
+                .padding(2.dp)
+                .background(MaterialTheme.colorScheme.background, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+                Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
                 Text(value, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, maxLines = 1)
             }
         }
         Text(
             label,
-            modifier = Modifier.padding(top = 5.dp),
-            style = MaterialTheme.typography.labelSmall,
+            modifier = Modifier.padding(top = 4.dp),
+            fontSize = 10.sp,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -498,75 +421,58 @@ private fun ProfileHighlight(icon: ImageVector, value: String, label: String) {
 
 @Composable
 private fun ProfileTabs(selected: ProfileTab, onSelect: (ProfileTab) -> Unit) {
-    Column(modifier = Modifier.padding(top = 14.dp)) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+    Column(modifier = Modifier.padding(top = 18.dp)) {
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Row(modifier = Modifier.fillMaxWidth().height(48.dp)) {
             ProfileTab.entries.forEach { tab ->
                 val icon = when (tab) {
                     ProfileTab.TOP_TITLES -> Icons.Outlined.GridOn
                     ProfileTab.STATS -> Icons.Outlined.BarChart
                     ProfileTab.HISTORY -> Icons.Outlined.History
                 }
-                Column(
-                    modifier = Modifier.weight(1f).clickable { onSelect(tab) }.padding(vertical = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onSelect(tab) },
+                    contentAlignment = Alignment.Center,
                 ) {
                     Icon(
                         icon,
                         contentDescription = tab.name.lowercase().replace('_', ' '),
-                        tint = if (selected == tab) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Box(
-                        Modifier.width(30.dp).height(2.dp).background(
-                            if (selected == tab) MaterialTheme.colorScheme.onBackground else Color.Transparent,
-                        ),
+                        modifier = Modifier.size(24.dp),
+                        tint = if (selected == tab) {
+                            MaterialTheme.colorScheme.onBackground
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
                     )
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
 @Composable
 private fun TopTitleRow(
     row: List<TitleReadingStats>,
-    all: List<TitleReadingStats>,
     onOpen: (Series) -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(bottom = 1.dp),
+        horizontalArrangement = Arrangement.spacedBy(1.dp),
+    ) {
         row.forEach { title ->
-            val rank = all.indexOfFirst { it.series.id == title.series.id } + 1
             Box(
-                modifier = Modifier.weight(1f).aspectRatio(0.72f).clip(RoundedCornerShape(4.dp))
+                modifier = Modifier
+                    .weight(1f)
+                    .aspectRatio(1f)
                     .clickable { onOpen(title.series) },
             ) {
                 ProviderCover(title.series, Modifier.fillMaxSize())
-                Box(
-                    modifier = Modifier.fillMaxWidth().align(Alignment.BottomCenter).height(64.dp)
-                        .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f)))),
-                )
-                Text(
-                    title.series.title,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(7.dp),
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    lineHeight = 14.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    "#$rank",
-                    modifier = Modifier.align(Alignment.TopStart).padding(5.dp)
-                        .background(Color.Black.copy(alpha = 0.58f), RoundedCornerShape(4.dp))
-                        .padding(horizontal = 5.dp, vertical = 2.dp),
-                    color = Color.White,
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.Bold,
-                )
             }
         }
-        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+        repeat(4 - row.size) { Spacer(Modifier.weight(1f).aspectRatio(1f)) }
     }
 }
 
